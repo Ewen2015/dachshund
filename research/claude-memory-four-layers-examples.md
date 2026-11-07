@@ -125,6 +125,10 @@ README title change.
 
 ## 2. Dreaming 演练
 
+![Dreaming 的泳道图（英文）](anthropic-dreaming-flow.svg)
+
+*Dreaming 的泳道图（英文）：四条记忆层 + 离线 dreaming 过程。流程从 transcripts 的 Replay 开始，沿 memory notes 做 Reflect / Verify / Correct，再上升到 wiki 的 Represent 和 injected context 的 Promote；未收敛则从 shared log 开始下一轮。*
+
 ### 2.0 设置
 
 ```bash
@@ -135,7 +139,8 @@ cp "$DEMO/before/"*.md "$DEMO/after/"
 ```
 
 真实目录没有改动。下面的步骤由 Claude 手动驱动，不是后台定时任务；它模拟的是文章里
-dreaming 的“回放 → 校验 → 纠正 → 建表示 → 提升”循环。
+dreaming 的“回放 → 反思 → 校验 → 纠正 → 建表示 → 提升”循环。本次演练把“反思”
+并入了校验：先问哪些判断可能错，再逐条对证据。
 
 ### Step 0 — 快照
 
@@ -332,4 +337,4 @@ diff -ru "$DEMO/before" "$DEMO/after"
   - `~/Documents/dachshund/memory/`（263 个 Markdown 记忆文件）
   - `~/.claude/projects/-Users-ewen-Documents-GitHub-dachshund/*.jsonl`
 - 相关研究：[agent-memory-structures.md](agent-memory-structures.md)、[sources.md](sources.md)、[跨 agent memory 研究索引](README.md)。
-- 示意图：[anthropic-agent-memory-mechanism.svg](anthropic-agent-memory-mechanism.svg)（PNG 版同目录）。
+- 示意图：[anthropic-agent-memory-mechanism.svg](anthropic-agent-memory-mechanism.svg)（PNG 版同目录）、[anthropic-dreaming-flow.svg](anthropic-dreaming-flow.svg)（PNG 版同目录）。

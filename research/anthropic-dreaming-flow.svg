@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="1040" viewBox="0 0 1760 1040" role="img" aria-label="Dreaming swimlane: replay, reflect, verify, correct, represent, promote across the four memory layers">
+  <title>Dreaming across the memory hierarchy</title>
+  <desc>A swimlane diagram of offline dreaming. Four lanes hold injected context, memory representations (wiki), memory notes, and transcripts. The process starts with Replay in the transcript lane, rises through memory notes for Reflect, Verify, and Correct, then reaches the wiki for Represent and injected context for Promote. A dashed loop returns to Replay for the next pass.</desc>
+
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+    </style>
+
+    <filter id="soft" x="-4%" y="-8%" width="108%" height="120%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#20262C" flood-opacity="0.08"/>
+    </filter>
+
+    <marker id="a-teal" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1F7A67"/>
+    </marker>
+    <marker id="a-gray" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#8B9098"/>
+    </marker>
+    <marker id="a-amber" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#C0762A"/>
+    </marker>
+  </defs>
+
+  <rect width="1760" height="1040" fill="#FAF8F3"/>
+
+  <!-- Title -->
+  <text x="64" y="58" font-size="32" font-weight="700" fill="#20262C" letter-spacing="0.3">Dreaming across the memory hierarchy</text>
+  <text x="64" y="94" font-size="15.5" fill="#5F666D">A swimlane view of offline sleep-time compute: replay → reflect → verify → correct → represent → promote.</text>
+  <text x="64" y="118" font-size="13.5" fill="#7A8087">Each pass writes back what it can settle; the next pass continues from a shared log.</text>
+  <text x="1696" y="56" text-anchor="end" font-size="11" fill="#8B9098">Anthropic · The components of agent memory</text>
+  <text x="1696" y="74" text-anchor="end" font-size="11" fill="#8B9098">2026-11-06</text>
+
+  <!-- Lane backgrounds -->
+  <rect x="320" y="150" width="1376" height="146" fill="#FBF6EC"/>
+  <rect x="320" y="296" width="1376" height="146" fill="#F3FAF7"/>
+  <rect x="320" y="442" width="1376" height="178" fill="#F5F8FC"/>
+  <rect x="320" y="620" width="1376" height="146" fill="#F7F6F2"/>
+  <rect x="64" y="150" width="256" height="616" fill="#FFFFFF"/>
+  <rect x="64" y="766" width="1632" height="140" fill="#163B35"/>
+
+  <!-- Lane dividers -->
+  <path d="M64 296 H1696" stroke="#E4DFD4" stroke-width="1"/>
+  <path d="M64 442 H1696" stroke="#E4DFD4" stroke-width="1"/>
+  <path d="M64 620 H1696" stroke="#E4DFD4" stroke-width="1"/>
+  <path d="M64 766 H1696" stroke="#0F2E29" stroke-width="1.2"/>
+  <path d="M320 150 V766" stroke="#E4DFD4" stroke-width="1"/>
+
+  <!-- Lane labels -->
+  <rect x="64" y="170" width="6" height="106" rx="3" fill="#C0762A"/>
+  <text x="88" y="218" font-size="14.5" font-weight="700" fill="#20262C">Injected context</text>
+  <text x="88" y="240" font-size="11" fill="#5F666D">preloaded into every session</text>
+  <text x="88" y="256" font-size="11" fill="#5F666D">keep it small: 200 lines / 25 KB</text>
+
+  <rect x="64" y="316" width="6" height="106" rx="3" fill="#1F7A67"/>
+  <text x="88" y="364" font-size="14.5" font-weight="700" fill="#20262C">Memory representations</text>
+  <text x="88" y="386" font-size="11" fill="#5F666D">wiki pages + links</text>
+  <text x="88" y="402" font-size="11" fill="#5F666D">a map, not the corpus</text>
+
+  <rect x="64" y="462" width="6" height="138" rx="3" fill="#2F5E9E"/>
+  <text x="88" y="518" font-size="14.5" font-weight="700" fill="#20262C">Memory notes</text>
+  <text x="88" y="540" font-size="11" fill="#5F666D">written by Claude</text>
+  <text x="88" y="556" font-size="11" fill="#5F666D">may be stale or contradictory</text>
+
+  <rect x="64" y="640" width="6" height="106" rx="3" fill="#5B5F66"/>
+  <text x="88" y="688" font-size="14.5" font-weight="700" fill="#20262C">Transcripts</text>
+  <text x="88" y="710" font-size="11" fill="#5F666D">searchable event log</text>
+  <text x="88" y="726" font-size="11" fill="#5F666D">ground truth for verification</text>
+
+  <rect x="64" y="786" width="6" height="100" rx="3" fill="#7FD1BE"/>
+  <text x="88" y="828" font-size="14.5" font-weight="700" fill="#FFFFFF">Dreaming (offline)</text>
+  <text x="88" y="850" font-size="11" fill="#A8D5C8">sleep-time compute</text>
+  <text x="88" y="866" font-size="11" fill="#A8D5C8">between sessions; shared log</text>
+
+  <!-- Step 1: Replay (Transcripts lane) -->
+  <g filter="url(#soft)">
+    <rect x="360" y="643" width="250" height="100" rx="12" fill="#FFFFFF" stroke="#D9D6CE"/>
+  </g>
+  <rect x="362" y="657" width="5" height="72" rx="2.5" fill="#5B5F66"/>
+  <circle cx="380" cy="669" r="12" fill="#5B5F66"/>
+  <text x="380" y="673" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">1</text>
+  <text x="400" y="674" font-size="14" font-weight="700" fill="#20262C">Replay</text>
+  <text x="376" y="697" font-size="11" fill="#4E5A56">· Read transcripts, notes, wiki.</text>
+  <text x="376" y="715" font-size="11" fill="#4E5A56">· Transcripts are ground truth.</text>
+  <text x="376" y="733" font-size="11" fill="#4E5A56">· Note what evidence is missing.</text>
+
+  <!-- Step 2: Reflect (Memory notes lane) -->
+  <g filter="url(#soft)">
+    <rect x="660" y="480" width="230" height="100" rx="12" fill="#FFFFFF" stroke="#C7D7EC"/>
+  </g>
+  <rect x="662" y="494" width="5" height="72" rx="2.5" fill="#2F5E9E"/>
+  <circle cx="680" cy="506" r="12" fill="#2F5E9E"/>
+  <text x="680" y="510" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">2</text>
+  <text x="700" y="511" font-size="14" font-weight="700" fill="#20262C">Reflect</text>
+  <text x="676" y="534" font-size="11" fill="#4E5A56">· What is wrong, missing, stale?</text>
+  <text x="676" y="552" font-size="11" fill="#4E5A56">· Failure → hypothesis → test.</text>
+  <text x="676" y="570" font-size="11" fill="#4E5A56">· Will this be useful again?</text>
+
+  <!-- Step 3: Verify (Memory notes lane) -->
+  <g filter="url(#soft)">
+    <rect x="940" y="480" width="240" height="100" rx="12" fill="#FFFFFF" stroke="#C7D7EC"/>
+  </g>
+  <rect x="942" y="494" width="5" height="72" rx="2.5" fill="#2F5E9E"/>
+  <circle cx="960" cy="506" r="12" fill="#2F5E9E"/>
+  <text x="960" y="510" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">3</text>
+  <text x="980" y="511" font-size="14" font-weight="700" fill="#20262C">Verify</text>
+  <text x="956" y="534" font-size="11" fill="#4E5A56">· Test each note against source.</text>
+  <text x="956" y="552" font-size="11" fill="#4E5A56">· Claim vs. evidence; conflicts.</text>
+  <text x="956" y="570" font-size="11" fill="#4E5A56">· Duplicates and dangling links.</text>
+
+  <!-- Step 4: Correct & merge (Memory notes lane) -->
+  <g filter="url(#soft)">
+    <rect x="1230" y="480" width="250" height="100" rx="12" fill="#FFFFFF" stroke="#C7D7EC"/>
+  </g>
+  <rect x="1232" y="494" width="5" height="72" rx="2.5" fill="#2F5E9E"/>
+  <circle cx="1250" cy="506" r="12" fill="#2F5E9E"/>
+  <text x="1250" y="510" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">4</text>
+  <text x="1270" y="511" font-size="14" font-weight="700" fill="#20262C">Correct &amp; merge</text>
+  <text x="1246" y="534" font-size="11" fill="#4E5A56">· Rewrite, merge, prune.</text>
+  <text x="1246" y="552" font-size="11" fill="#4E5A56">· Mark verified / stale.</text>
+  <text x="1246" y="570" font-size="11" fill="#4E5A56">· Keep provenance and links.</text>
+
+  <!-- Wiki graph motif -->
+  <g opacity="0.42" stroke="#1F7A67" stroke-width="1.2" fill="none">
+    <path d="M480 372 L540 348 L605 382 L665 352 L730 378 L795 350 L850 375"/>
+    <path d="M540 348 L665 352 M605 382 L730 378 M665 352 L795 350"/>
+  </g>
+  <g opacity="0.42" fill="#1F7A67">
+    <circle cx="480" cy="372" r="3.5"/>
+    <circle cx="540" cy="348" r="3.5"/>
+    <circle cx="605" cy="382" r="3.5"/>
+    <circle cx="665" cy="352" r="3.5"/>
+    <circle cx="730" cy="378" r="3.5"/>
+    <circle cx="795" cy="350" r="3.5"/>
+    <circle cx="850" cy="375" r="3.5"/>
+  </g>
+  <text x="480" y="415" font-size="10.5" fill="#4E8E82" opacity="0.9">each dot is a page; lines join linked pages</text>
+
+  <!-- Step 5: Represent (Wiki lane) -->
+  <g filter="url(#soft)">
+    <rect x="1230" y="319" width="250" height="100" rx="12" fill="#FFFFFF" stroke="#BFDDD5"/>
+  </g>
+  <rect x="1232" y="333" width="5" height="72" rx="2.5" fill="#1F7A67"/>
+  <circle cx="1250" cy="345" r="12" fill="#1F7A67"/>
+  <text x="1250" y="349" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">5</text>
+  <text x="1270" y="350" font-size="14" font-weight="700" fill="#20262C">Represent</text>
+  <text x="1246" y="373" font-size="11" fill="#4E5A56">· Build / repair wiki pages.</text>
+  <text x="1246" y="391" font-size="11" fill="#4E5A56">· Pages = dots, links = lines.</text>
+  <text x="1246" y="409" font-size="11" fill="#4E5A56">· Keep the map smaller.</text>
+
+  <!-- Step 6: Promote (Injected lane) -->
+  <g filter="url(#soft)">
+    <rect x="1230" y="173" width="250" height="100" rx="12" fill="#FFFFFF" stroke="#E9D2AC"/>
+  </g>
+  <rect x="1232" y="187" width="5" height="72" rx="2.5" fill="#C0762A"/>
+  <circle cx="1250" cy="199" r="12" fill="#C0762A"/>
+  <text x="1250" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">6</text>
+  <text x="1270" y="204" font-size="14" font-weight="700" fill="#20262C">Promote</text>
+  <text x="1246" y="227" font-size="11" fill="#4E5A56">· Float high-value notes up.</text>
+  <text x="1246" y="245" font-size="11" fill="#4E5A56">· Keep MEMORY.md an index.</text>
+  <text x="1246" y="263" font-size="11" fill="#4E5A56">· ≤ 200 lines / 25 KB; leave links.</text>
+
+  <!-- Next session -->
+  <g filter="url(#soft)">
+    <rect x="1520" y="173" width="160" height="100" rx="14" fill="#163B35" stroke="#C0762A" stroke-width="1.5"/>
+  </g>
+  <text x="1536" y="202" font-size="13.5" font-weight="700" fill="#FFFFFF">Next session</text>
+  <text x="1536" y="226" font-size="10.5" fill="#CBE3DC">preloaded at start</text>
+  <text x="1536" y="246" font-size="10.5" fill="#CBE3DC">search below on demand</text>
+
+  <!-- Process arrows -->
+  <path d="M610 693 H630 V530 H660" fill="none" stroke="#1F7A67" stroke-width="2" stroke-linejoin="round" marker-end="url(#a-teal)"/>
+  <path d="M890 530 H940" fill="none" stroke="#1F7A67" stroke-width="2" marker-end="url(#a-teal)"/>
+  <path d="M1180 530 H1230" fill="none" stroke="#1F7A67" stroke-width="2" marker-end="url(#a-teal)"/>
+  <path d="M1355 480 V419" fill="none" stroke="#1F7A67" stroke-width="2" marker-end="url(#a-teal)"/>
+  <path d="M1355 319 V273" fill="none" stroke="#1F7A67" stroke-width="2" marker-end="url(#a-teal)"/>
+  <path d="M1480 223 H1520" fill="none" stroke="#1F7A67" stroke-width="2" marker-end="url(#a-teal)"/>
+
+  <text x="1370" y="452" font-size="10.5" fill="#1F7A67">write</text>
+  <text x="1370" y="298" font-size="10.5" fill="#1F7A67">write</text>
+
+  <!-- Verification against ground truth -->
+  <path d="M1060 580 V616" fill="none" stroke="#8B9098" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a-gray)"/>
+  <text x="1072" y="602" font-size="10.5" fill="#8B9098">ground truth</text>
+
+  <!-- Offline orchestration -->
+  <rect x="360" y="800" width="330" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <text x="376" y="817" font-size="9.5" font-weight="700" fill="#7FD1BE" letter-spacing="0.8">TRIGGER</text>
+  <text x="376" y="834" font-size="10.5" fill="#E8F3EF">between sessions / idle compute</text>
+
+  <rect x="730" y="800" width="380" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <text x="746" y="817" font-size="9.5" font-weight="700" fill="#7FD1BE" letter-spacing="0.8">SHARED LOG</text>
+  <text x="746" y="834" font-size="10.5" fill="#E8F3EF">parallel dreamers coordinate</text>
+
+  <rect x="1150" y="800" width="420" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <text x="1166" y="817" font-size="9.5" font-weight="700" fill="#7FD1BE" letter-spacing="0.8">REPEAT</text>
+  <text x="1166" y="834" font-size="10.5" fill="#E8F3EF">until converged or budget exhausted</text>
+
+  <text x="706" y="826" font-size="12" fill="#7FD1BE" text-anchor="middle">→</text>
+  <text x="1126" y="826" font-size="12" fill="#7FD1BE" text-anchor="middle">→</text>
+
+  <!-- Next-pass loop -->
+  <path d="M1570 844 V870 H340 V693 H360" fill="none" stroke="#C0762A" stroke-width="1.8" stroke-dasharray="6 4" stroke-linejoin="round" marker-end="url(#a-amber)"/>
+  <text x="700" y="890" text-anchor="middle" font-size="10.5" fill="#C0762A" letter-spacing="0.4">NEXT PASS · shared log</text>
+
+  <!-- Legend + footer -->
+  <path d="M64 946 H100" stroke="#1F7A67" stroke-width="2"/>
+  <text x="108" y="950" font-size="11" fill="#6E747C">process flow</text>
+  <path d="M230 946 H266" stroke="#8B9098" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="274" y="950" font-size="11" fill="#6E747C">verify against ground truth</text>
+  <path d="M500 946 H536" stroke="#C0762A" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <text x="544" y="950" font-size="11" fill="#6E747C">next pass (shared log)</text>
+
+  <text x="64" y="990" font-size="11.5" fill="#6E747C">Dreaming is not “remember more.” It is re-checking memory against evidence and keeping only what the next session can use.</text>
+</svg>
