@@ -267,11 +267,11 @@ small `MEMORY.md` index, while topic files stay on disk until Claude reads them 
 **官方研究（2026-11-06）：** Anthropic 的
 [The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)
 把 agent memory 描述为分层结构：注入的顶层索引（Claude Code 只加载
-`MEMORY.md` 的前 200 行或 25 KB）→ 按需读取的 memory notes → 链接化表示
-（wiki）→ 作为 ground truth 的 session transcripts。Dreaming 在离线阶段用
+`MEMORY.md` 的前 200 行或 25 KB）→ 链接化表示（wiki）→ 按需读取的 memory
+notes → 作为 ground truth 的 session transcripts。Dreaming 在离线阶段用
 transcript 校正 notes、合并或补全表示，并把仍然重要的内容提升到顶层。
 Claude Code 的 auto memory 是该分层结构在官方产品中的直接例子。本机的四层实例
-（注入索引、notes、wiki 链接、transcripts）与一次 dreaming 演练见
+（注入索引、wiki 链接、notes、transcripts）与一次 dreaming 演练见
 [claude-memory-four-layers-examples.md](claude-memory-four-layers-examples.md)。
 
 ### Auto Memory 的物理结构

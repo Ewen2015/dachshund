@@ -17,7 +17,7 @@
 （空）
 ```
 
-同一台机器上，`debate/hub` 项目的 memory 目录有完整的 L1/L2 样本：
+同一台机器上，`debate/hub` 项目的 memory 目录有完整的 L1–L3 样本：
 
 ```text
 ~/.claude/projects/-Users-ewen-Documents-trae-projects-group-debate-hub/memory/
@@ -37,9 +37,11 @@ Claude Code 本体。
 | 层 | 官方定义 | 本机样本 | 体量 | 本机状态 |
 | --- | --- | --- | --- | --- |
 | L1 注入上下文 | harness 在会话开始时预加载的顶层索引 | `MEMORY.md` | 655 B / 6 行 | 有；只占 25 KB 上限的约 2.6% |
-| L2 记忆笔记 | 会话中按显著性写下的 notes，按需读取 | 同目录 4 个 `.md` | 7,073 B | 有；每条都带 frontmatter 和 `originSessionId` |
-| L3 知识表示（wiki） | 页面加链接构成的图，作为检索地图 | 同目录 2 条 `[[...]]` 链接 | 2 条边 / 2 个文件 | 很薄；没有独立 wiki 页面 |
+| L2 知识表示（wiki） | 页面加链接构成的图，作为检索地图 | 同目录 2 条 `[[...]]` 链接 | 2 条边 / 2 个文件 | 很薄；没有独立 wiki 页面 |
+| L3 记忆笔记 | 会话中按显著性写下的 notes，按需读取 | 同目录 4 个 `.md` | 7,073 B | 有；每条都带 frontmatter 和 `originSessionId` |
 | L4 会话日志 | 原始 transcript，作为校验记忆的 ground truth | 本项目 `*.jsonl`；debate/hub 为 0 | 111 MB + 4.1 MB | 本项目有；debate/hub 的原始日志已不在本机 |
+
+这个顺序与博客 Figure 1 的 alt text 一致：从下到上是 transcripts → memory notes → memory representations（wiki）→ injected context；本文从上往下读，所以是 L1 injected、L2 wiki、L3 notes、L4 transcripts。
 
 ### 1.1 L1：注入上下文
 
@@ -57,7 +59,22 @@ Claude Code 本体。
 它回答的是“Claude 知道什么、去哪里找”，不回答“细节是什么”。Claude Code 的注入上限是
 前 200 行或 25 KB；这份索引 655 B，约等于上限的 2.6%，留出了很大的生长空间。
 
-### 1.2 L2：记忆笔记
+### 1.2 L2：知识表示（wiki）与链接图
+
+在这份 Claude memory 目录里，`[[...]]` 链接只有 2 条，而且都指向同一个目标：
+
+```text
+rebrand-agent-team-hub.md            → [[readme-cn-en-keep-in-sync]]
+roadmap-team-md-import-export.md     → [[readme-cn-en-keep-in-sync]]
+```
+
+没有 wiki 页面，没有索引页，也没有更长的链接链。dachshund 的库有 263 个 Markdown
+记忆文件，但其中只有 2 个文件含 `[[...]]`，仍然只是这两条边。
+
+所以在这台机器上，**L2 是最薄的一层**。它是普通 Markdown 文本里的链接，不是图数据库：
+模型读到 `[[...]]` 后自己决定是否打开目标页面；没有任何图查询引擎参与。
+
+### 1.3 L3：记忆笔记
 
 四条笔记的体量和来源：
 
@@ -90,22 +107,7 @@ README title change.
 这里已经出现了两个关键结构：
 
 - `originSessionId` 把笔记指回产生它的会话；但本机已经没有那个会话的 transcript。
-- `[[readme-cn-en-keep-in-sync]]` 是笔记之间的链接，也就是 L3 的边。
-
-### 1.3 L3：wiki 与链接图
-
-在这份 Claude memory 目录里，`[[...]]` 链接只有 2 条，而且都指向同一个目标：
-
-```text
-rebrand-agent-team-hub.md            → [[readme-cn-en-keep-in-sync]]
-roadmap-team-md-import-export.md     → [[readme-cn-en-keep-in-sync]]
-```
-
-没有 wiki 页面，没有索引页，也没有更长的链接链。dachshund 的库有 263 个 Markdown
-记忆文件，但其中只有 2 个文件含 `[[...]]`，仍然只是这两条边。
-
-所以在这台机器上，**L3 是最薄的一层**。它是普通 Markdown 文本里的链接，不是图数据库：
-模型读到 `[[...]]` 后自己决定是否打开目标页面；没有任何图查询引擎参与。
+- `[[readme-cn-en-keep-in-sync]]` 是笔记之间的链接，也就是 L2 的边。
 
 ### 1.4 L4：会话日志
 
@@ -244,7 +246,7 @@ MEMORY.md：655 B / 6 行
 - Origin sessions: `ce07be79…` (rebrand), `136ef627…` (README sync), `ef878dc1…` (Langfuse)
 ```
 
-这就是 L3 的节点：页面本身是 Markdown，边是 `[[...]]` 文本链接；模型读页面时自己沿着
+这就是 L2 的节点：页面本身是 Markdown，边是 `[[...]]` 文本链接；模型读页面时自己沿着
 链接走，不需要图数据库。
 
 ### Step 5 — 提升（promote）
@@ -290,7 +292,7 @@ MEMORY.md：655 B / 6 行
 1. **Transcript 保留是薄弱环节。** 记忆的寿命可能长于日志：debate/hub 的四条笔记都在，
    产生它们的 transcript 却全没了。没有 transcript 时，dreaming 只能靠仓库、源码、
    文件系统等外部事实做 ground truth。
-2. **L3 不会自己长出来。** 5 个文件里只有 2 条链接；263 个 Markdown 记忆文件里也只有
+2. **L2 不会自己长出来。** 5 个文件里只有 2 条链接；263 个 Markdown 记忆文件里也只有
    2 个文件含链接。wiki 需要专门构建，否则记忆永远是一堆并列的 notes。
 3. **规则可能“过严地错”。** “`LANGFUSE_SECRET_KEY` 绝不能出现在 `src/` 下”按字面是假的
    ——注释里就出现了。真正要守的是“不能被 import/读取”。dreaming 要校验规则的操作含义，
