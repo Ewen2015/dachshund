@@ -39,9 +39,17 @@ Claude Code 本体。
 | L1 注入上下文 | harness 在会话开始时预加载的顶层索引 | `MEMORY.md` | 655 B / 6 行 | 有；只占 25 KB 上限的约 2.6% |
 | L2 知识表示（wiki） | 页面加链接构成的图，作为检索地图 | 同目录 2 条 `[[...]]` 链接 | 2 条边 / 2 个文件 | 很薄；没有独立 wiki 页面 |
 | L3 记忆笔记 | 会话中按显著性写下的 notes，按需读取 | 同目录 4 个 `.md` | 7,073 B | 有；每条都带 frontmatter 和 `originSessionId` |
-| L4 会话日志 | 原始 transcript，作为校验记忆的 ground truth | 本项目 `*.jsonl`；debate/hub 为 0 | 111 MB + 4.1 MB | 本项目有；debate/hub 的原始日志已不在本机 |
+| L4 会话日志 | 原始 transcript，作为校验记忆的 ground truth | 本项目 `*.jsonl`；debate/hub 为 0 | 111 MB + 11 MB | 本项目有；debate/hub 的原始日志已不在本机 |
 
 这个顺序与博客 Figure 1 的 alt text 一致：从下到上是 transcripts → memory notes → memory representations（wiki）→ injected context；本文从上往下读，所以是 L1 injected、L2 wiki、L3 notes、L4 transcripts。
+
+### 1.0 官方 Figure 1（英文原图）
+
+![Anthropic 官方 memory hierarchy 图](anthropic-memory-hierarchy-figure-1.png)
+
+> “From bottom to top: transcripts (a searchable event log), memory notes written by Claude, memory representations such as wikis, and injected context loaded into every session.” — Figure 1 alt text
+
+*来源：Anthropic, [The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory), 2026-11-06, Figure 1。橙色箭头表示 dreaming 在离线时从 transcripts 向上写入各层，以及相邻上层之间的双向读写；本目录中的图片为原文插图，仅作研究引用。*
 
 ### 1.1 L1：注入上下文
 
@@ -115,13 +123,20 @@ README title change.
 
 ```text
 ~/.claude/projects/-Users-ewen-Documents-GitHub-dachshund/232c24ff-....jsonl   111 MB
-~/.claude/projects/-Users-ewen-Documents-GitHub-dachshund/bace9d28-....jsonl   4.1 MB
+~/.claude/projects/-Users-ewen-Documents-GitHub-dachshund/bace9d28-....jsonl   11 MB
 ```
 
 但 debate/hub 项目**一个 `.jsonl` 都没有**：四条笔记的 `originSessionId`
 （`ce07be79…`、`136ef627…`、`ef878dc1…`）指向的原始会话已经不在本机。也就是说，
 记忆活了下来，transcript 没有。文章假设 dreaming 可以回放 transcript 做 ground truth；
 在这台机器上，旧笔记只能靠外部事实（仓库、源码、文件系统）来校验。
+
+一个脱敏的最小 transcript 示例见
+[examples/session-transcript.jsonl](examples/session-transcript.jsonl)，
+字段说明见 [examples/README.md](examples/README.md)。它把
+`user → assistant → Read → tool_result → Write（创建 memory note）→ assistant`
+串成一条 `uuid` / `parentUuid` 事件链；真实 transcript 还包含
+`queue-operation`、`attachment`、`file-history-snapshot` 等记录。
 
 ## 2. Dreaming 演练
 
@@ -331,6 +346,7 @@ diff -ru "$DEMO/before" "$DEMO/after"
 ## 6. 来源
 
 - **官方**：Anthropic，[The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)，2026-11-06。
+- **官方图**：Figure 1，同上；`anthropic-memory-hierarchy-figure-1.png` 为原文插图，仅作研究引用。
 - **本机观察**：
   - `~/.claude/projects/-Users-ewen-Documents-trae-projects-group-debate-hub/memory/`
   - `~/Documents/personal/group-debate-hub`（HEAD `6223ec6`）
@@ -338,3 +354,4 @@ diff -ru "$DEMO/before" "$DEMO/after"
   - `~/.claude/projects/-Users-ewen-Documents-GitHub-dachshund/*.jsonl`
 - 相关研究：[agent-memory-structures.md](agent-memory-structures.md)、[sources.md](sources.md)、[跨 agent memory 研究索引](README.md)。
 - 示意图：[anthropic-agent-memory-mechanism.svg](anthropic-agent-memory-mechanism.svg)（PNG 版同目录）、[anthropic-dreaming-flow.svg](anthropic-dreaming-flow.svg)（PNG 版同目录）。
+- 示例：[examples/session-transcript.jsonl](examples/session-transcript.jsonl)（脱敏、合成），说明见 [examples/README.md](examples/README.md)。
