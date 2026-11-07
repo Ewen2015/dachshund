@@ -270,7 +270,9 @@ small `MEMORY.md` index, while topic files stay on disk until Claude reads them 
 `MEMORY.md` 的前 200 行或 25 KB）→ 按需读取的 memory notes → 链接化表示
 （wiki）→ 作为 ground truth 的 session transcripts。Dreaming 在离线阶段用
 transcript 校正 notes、合并或补全表示，并把仍然重要的内容提升到顶层。
-Claude Code 的 auto memory 是该分层结构在官方产品中的直接例子。
+Claude Code 的 auto memory 是该分层结构在官方产品中的直接例子。本机的四层实例
+（注入索引、notes、wiki 链接、transcripts）与一次 dreaming 演练见
+[claude-memory-four-layers-examples.md](claude-memory-four-layers-examples.md)。
 
 ### Auto Memory 的物理结构
 

@@ -1,6 +1,6 @@
 # 跨 Agent Memory 研究
 
-研究日期：2026-11-03
+研究日期：2026-11-03（2026-11-07 增补本机四层示例与一次 dreaming 演练）
 
 这个目录存放会持续更新、带有来源和日期判断的调研材料。`docs/` 继续承载
 dachshund 稳定的产品、架构和实现文档；`research/` 用来回答问题、比较产品、
@@ -118,7 +118,8 @@ memory 仍会并存，冲突裁决仍属于研究阶段。
 [dachshund-memory-taxonomy.md](dachshund-memory-taxonomy.md)，本地跨 agent
 产品对比见
 [cross-agent-memory-products.md](cross-agent-memory-products.md)，来源清单见
-[sources.md](sources.md)。
+[sources.md](sources.md)。Anthropic 官方四层模型的本机实例与一次 dreaming 演练见
+[claude-memory-four-layers-examples.md](claude-memory-four-layers-examples.md)。
 
 ## 证据等级
 
