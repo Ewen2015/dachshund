@@ -282,6 +282,7 @@ export class Store {
                 }
               }
             }
+            if (agent.id === 'codex') this.supersedeLegacyCodexSplits()
             this.markSourceMissingForAgent(agent.id, startedAt)
             onProgress?.({
               agentId: agent.id,
@@ -566,6 +567,60 @@ export class Store {
       const file = this.db.getMemoryFile(memoryId)
       const filePath = this.db.getMemoryPath(memoryId)
       if (file && filePath) this.library.write({ ...file, sourceMissing: false }, filePath)
+    }
+  }
+
+  /**
+   * Codex files used to be split into one note per task group, thread, or
+   * summary heading. They are now imported whole, so point the old split notes
+   * at the whole-file note and hide them from recall instead of leaving
+   * duplicates behind.
+   */
+  private supersedeLegacyCodexSplits(): void {
+    const wholeFiles = new Map([
+      ['memory.md', 'codex:memory-handbook'],
+      ['raw_memories.md', 'codex:raw-memories'],
+      ['memory_summary.md', 'codex:memory-summary']
+    ])
+    const supersede = (memoryId: string, canonicalId: string | null): void => {
+      let target = canonicalId
+      for (let depth = 0; target && depth < 4; depth += 1) {
+        const memory = this.db.getMemory(target)
+        if (!memory) return
+        if (!memory.supersededBy) break
+        target = memory.supersededBy
+      }
+      if (!target || !this.db.getMemory(target)) return
+      if (!this.db.markSuperseded(memoryId, target)) return
+      const file = this.db.getMemoryFile(memoryId)
+      const filePath = this.db.getMemoryPath(memoryId)
+      if (file && filePath) {
+        this.library.write({ ...file, status: 'superseded', supersededBy: target }, filePath)
+      }
+    }
+
+    for (const record of this.db.sourceRecordsForAgent('codex')) {
+      const sourceMemoryId =
+        this.db.findMemoryIdBySource('codex', record.path, record.ref) ?? record.memoryId
+      const base = record.path.replace(/\\/g, '/').split('/').pop()?.toLowerCase() ?? ''
+      const wholeRef = wholeFiles.get(base)
+      if (wholeRef) {
+        if (record.ref === wholeRef) continue
+        const canonicalId =
+          this.db.findMemoryIdBySource('codex', record.path, wholeRef) ??
+          memoryIdForSource(sourceKeyFor('codex', record.path, wholeRef))
+        supersede(sourceMemoryId, canonicalId)
+        continue
+      }
+      // These extra notes were extracted from a rollout that is already
+      // imported as its own record; the rollout is now the canonical copy.
+      const extracted = record.ref?.match(/^(.*):knowledge:\d+$/)
+      if (extracted) {
+        supersede(
+          sourceMemoryId,
+          this.db.findMemoryIdBySource('codex', record.path, extracted[1])
+        )
+      }
     }
   }
 

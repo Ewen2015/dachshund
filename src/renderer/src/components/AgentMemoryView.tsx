@@ -23,6 +23,7 @@ import {
   agentMemoryMechanism,
   type MemoryEvidence
 } from '../../../shared/agent-memory-mechanisms'
+import { formatWordCount } from '../../../shared/text-stats'
 import { AgentFilterBar } from './AgentFilterBar'
 import { AgentLogo } from './AgentLogo'
 import { CategoryLegend } from './CategoryLegend'
@@ -122,6 +123,19 @@ export function AgentMemoryView({
           <p>{agent.description || model.summary}</p>
         </div>
       </div>
+
+      <p className="agent-session-context">
+        <span className="meta-key">New session</span>
+        {agent.sessionNotes > 0 ? (
+          <>
+            <strong>{agent.sessionNotes}</strong> imported{' '}
+            {agent.sessionNotes === 1 ? 'note' : 'notes'} ·{' '}
+            <strong>{formatWordCount(agent.sessionWords)}</strong> loaded automatically
+          </>
+        ) : (
+          'No imported note is loaded automatically; this agent reads memory on demand.'
+        )}
+      </p>
 
       <section
         className={`native-model ${diagram ? 'has-diagram' : ''} ${

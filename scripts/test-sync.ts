@@ -5,11 +5,36 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import matter from 'gray-matter'
 import { nextSyncDelay } from '../src/main/sync-schedule.ts'
+import { sourceLoadsIntoSession } from '../src/shared/session-context.ts'
+import { countWords } from '../src/shared/text-stats.ts'
 
 async function main(): Promise<void> {
   assert.equal(nextSyncDelay(null, 60, 1_000), 1_000)
   assert.equal(nextSyncDelay(1_000, 60, 1_000), 3_600_000)
   assert.equal(nextSyncDelay(1_000, 60, 3_601_000), 1_000)
+
+  assert.equal(countWords(''), 0)
+  assert.equal(countWords('Always use pnpm, never npm.'), 5)
+  assert.equal(countWords('使用 pnpm 安装依赖'), 7)
+
+  assert.equal(sourceLoadsIntoSession('claude', '/Users/e/.claude/CLAUDE.md'), true)
+  assert.equal(
+    sourceLoadsIntoSession('claude', '/Users/e/.claude/projects/p/memory/MEMORY.md'),
+    true
+  )
+  assert.equal(
+    sourceLoadsIntoSession('claude', '/Users/e/.claude/projects/p/memory/topic.md'),
+    false
+  )
+  assert.equal(sourceLoadsIntoSession('codex', '/Users/e/.codex/memories/memory_summary.md'), true)
+  assert.equal(sourceLoadsIntoSession('codex', '/Users/e/.codex/memories/MEMORY.md'), false)
+  assert.equal(sourceLoadsIntoSession('codex', '/Users/e/.codex/memories/raw_memories.md'), false)
+  assert.equal(sourceLoadsIntoSession('hermes', '/Users/e/.hermes/memories/USER.md'), true)
+  assert.equal(
+    sourceLoadsIntoSession('doubao', '/x/agent_mode/workspace/.sessions/s1/memory/MEMORY.md'),
+    false
+  )
+  assert.equal(sourceLoadsIntoSession('pi', '/Users/e/.pi/agent/sessions/x.jsonl'), false)
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dachshund-sync-'))
   const fakeHome = path.join(root, 'home')

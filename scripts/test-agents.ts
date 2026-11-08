@@ -493,7 +493,7 @@ function testCodexRolloutTaxonomy(): void {
   db.close()
 
   const memories = importAgentMemories(agent)
-  assert.equal(memories.length, 3)
+  assert.equal(memories.length, 2)
   assert.equal(
     memories.filter((memory) => memory.kind === 'task_rollout').length,
     2
@@ -506,20 +506,7 @@ function testCodexRolloutTaxonomy(): void {
         categoryForKind(memory.kind) === 'evidence'
     )
   )
-  assert.ok(
-    memories.some(
-      (memory) =>
-        memory.kind === 'insight' &&
-        memory.project === 'dachshun' &&
-        memory.tags.includes('reusable-knowledge')
-    )
-  )
-  assert.ok(
-    !memories.some(
-      (memory) =>
-        memory.content.includes('raw thread without') && memory.kind === 'insight'
-    )
-  )
+  assert.ok(!memories.some((memory) => memory.tags.includes('reusable-knowledge')))
   assert.equal(categoryForKind('episode'), 'evidence')
 }
 
@@ -595,44 +582,30 @@ function testCodexMarkdownScope(): void {
   )
 
   const memories = importAgentMemories(agent)
-  assert.equal(memories.length, 9)
-  assert.ok(
-    memories.some(
-      (memory) =>
-        memory.kind === 'task_rollout' &&
-        memory.project === 'dachshun' &&
-        memory.title === 'Dachsund delivery'
-    )
-  )
-  assert.ok(
-    memories.some(
-      (memory) =>
-        memory.kind === 'task_rollout' &&
-        memory.project === 'dachshun' &&
-        memory.title === 'Validate Codex project scope extraction'
-    )
-  )
-  assert.ok(
-    memories.some(
-      (memory) =>
-        memory.kind === 'decision' &&
-        memory.project === 'dachshun' &&
-        memory.title === 'Keep memory local' &&
-        categoryForKind(memory.kind) === 'current'
-    )
-  )
-  assert.equal(
-    memories.filter((memory) => memory.kind === 'insight' && memory.project === 'dachshun')
-      .length,
-    2
-  )
-  const summaryMemories = memories.filter((memory) =>
+  // Codex files stay whole. One note per original artifact, no heading splits
+  // and no separately extracted reusable-knowledge notes.
+  assert.equal(memories.length, 3)
+  const handbook = memories.find((memory) => memory.sourcePath.endsWith('MEMORY.md'))
+  assert.ok(handbook)
+  assert.equal(handbook.title, 'Codex memory')
+  assert.equal(handbook.project, 'dachshun')
+  assert.ok(handbook.content.includes('# Task Group: Dachsund delivery'))
+  assert.ok(handbook.content.includes('# Task Group: Keep memory local'))
+
+  const raw = memories.find((memory) => memory.sourcePath.endsWith('raw_memories.md'))
+  assert.ok(raw)
+  assert.equal(raw.title, 'Codex raw memories')
+  assert.equal(raw.project, 'dachshun')
+  assert.ok(raw.content.includes('codex-scope-thread'))
+
+  const summary = memories.find((memory) =>
     memory.sourcePath.endsWith('memory_summary.md')
   )
-  assert.deepEqual(
-    summaryMemories.map((memory) => memory.kind),
-    ['profile', 'rule', 'fact', 'constraint']
-  )
+  assert.ok(summary)
+  assert.equal(summary.title, 'Codex memory summary')
+  assert.ok(summary.content.includes('## Identity'))
+  assert.ok(summary.content.includes('## Current work'))
+  assert.equal(memories.filter((memory) => memory.tags.includes('reusable-knowledge')).length, 0)
 }
 
 function testGeminiTaxonomy(): void {

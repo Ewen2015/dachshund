@@ -354,19 +354,16 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
     ]
   },
   codex: {
-    title: 'Scoped task evidence + explicit durable knowledge',
+    title: 'Whole memory files + scoped rollout evidence',
     summary:
-      'Codex task groups and rollouts remain evidence while cwd or task-group metadata supplies their project scope. Explicit reusable knowledge becomes an insight or procedure.',
+      'Codex keeps a bounded summary, a curated handbook, and a raw log, plus rollout rows. Each file is imported whole; cwd supplies project scope, and the summary is the part loaded into a new session.',
     path: '~/.codex/memories + rollouts',
     mappings: [
-      { native: 'task group', description: 'A workstream summary and project scope stored as evidence', category: 'evidence', kinds: ['task_rollout'], imported: true },
-      { native: 'summary · identity', description: 'Merged summary identity section', category: 'identity', kinds: ['profile'], imported: true },
-      { native: 'summary · guidance', description: 'Preferences, rules, and procedures in a merged summary', category: 'guidance', kinds: ['preference', 'rule', 'procedure'], imported: true },
-      { native: 'summary · knowledge', description: 'Facts, references, and insights in a merged summary', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true },
-      { native: 'summary · current', description: 'Goals, constraints, and decisions in a merged summary', category: 'current', kinds: ['goal', 'constraint', 'decision'], imported: true },
-      { native: 'rollout / raw thread', description: 'Evidence from a completed task with cwd scope', category: 'evidence', kinds: ['task_rollout'], imported: true },
-      { native: 'Reusable knowledge', description: 'An explicitly extracted insight or procedure', category: 'knowledge', kinds: ['insight'], imported: true },
-      { native: 'Reusable procedure', description: 'Reusable steps extracted from prior work', category: 'guidance', kinds: ['procedure'], imported: true }
+      { native: 'memory_summary.md', description: 'The bounded summary Codex recalls into a later chat; imported whole and tagged In new session', category: 'knowledge', kinds: ['reference'], imported: true },
+      { native: 'MEMORY.md', description: 'Curated memory handbook; imported whole as task evidence', category: 'evidence', kinds: ['task_rollout'], imported: true },
+      { native: 'raw_memories.md', description: 'Raw memory log; imported whole as task evidence', category: 'evidence', kinds: ['task_rollout'], imported: true },
+      { native: 'stage1 rollout', description: 'One task evidence note per readable SQLite rollout row', category: 'evidence', kinds: ['task_rollout'], imported: true },
+      { native: 'task group / thread heading', description: 'Stays inside the whole file instead of becoming a separate note; cwd still supplies project scope', category: 'evidence', kinds: ['task_rollout'], imported: false }
     ]
   },
   cursor: {

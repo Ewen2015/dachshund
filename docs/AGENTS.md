@@ -120,20 +120,24 @@ Home: `~/.codex`
 
 Imported:
 
-- `~/.codex/memories/MEMORY.md`, split by `# Task Group:` or
-  `## Task Group:`;
-- `~/.codex/memories/raw_memories.md`, split by `## Thread`;
-- `~/.codex/memories/memory_summary.md`;
+- `~/.codex/memories/MEMORY.md`, as one note;
+- `~/.codex/memories/raw_memories.md`, as one note;
+- `~/.codex/memories/memory_summary.md`, as one note;
 - read-only query of `~/.codex/sqlite/memories_1.sqlite` when the expected
-  `stage1_outputs` schema is present.
+  `stage1_outputs` schema is present, one note per rollout row.
 
-Task-group summaries and raw threads are chronological evidence, so they import
-as `task_rollout` in the Evidence layer rather than automatically becoming
-current project state. `memory_summary.md` is split by `##` headings and each
-section is filed by heading and content. `cwd:` or `cwd=` is extracted as project
-scope and displayed separately from the category. A `task_group:` value is used
-only when no cwd is available. Explicit `Reusable knowledge` sections become
-`insight` or `procedure`; the surrounding thread remains Evidence.
+The original files are not split by task group, thread, or summary heading, and
+`Reusable knowledge` sections are not duplicated into extra notes. That keeps
+one memory per artifact the agent actually maintains. `MEMORY.md` and
+`raw_memories.md` enter the Evidence layer as `task_rollout`; the summary is a
+`reference` because it covers identity, preferences, tips, and notes together.
+`cwd:` or `cwd=` is extracted as project scope and displayed separately from the
+category. Records left behind by the older per-section import are superseded by
+their whole-file note and stay inspectable.
+
+`memory_summary.md` is the bounded artifact Codex recalls into a later chat, so
+it is tagged **In new session** in dachshund. `MEMORY.md` and
+`raw_memories.md` remain on-demand evidence.
 
 MCP target: `~/.codex/config.toml`, as a managed
 `[mcp_servers.dachshund]` block.
@@ -406,6 +410,33 @@ Connect updates the block in place instead of appending duplicates.
 With DeepSeek Harness `0.2.1-rc.5`, saving the managed row caused the running app
 to spawn the bridge without an app restart and record
 `dsh-mcp-client` `0.0.1` with `agentId=deepseek-harness`.
+
+## Session Context Labels
+
+A memory is tagged **In new session** when the agent loads its source file by
+itself at session start. The label is derived from the source path, so it stays
+correct for existing libraries without a rescan beyond the normal import.
+
+| Agent | Sources loaded into a new session |
+| --- | --- |
+| Claude | `CLAUDE.md`, `MEMORY.md` indexes (subject to Claude's own caps) |
+| Codex | `memory_summary.md` |
+| Gemini CLI | `GEMINI.md` |
+| Cursor | files under `rules/` |
+| GitHub Copilot | `instructions/` and `memories/` |
+| OpenCode | global `AGENTS.md` |
+| WorkBuddy | `IDENTITY.md`, `USER.md`, and `memory/` |
+| Doubao | Agent Mode workspace `MEMORY.md` (not per-session notes) |
+| TRAE | `user_profile.md`, `project_memory.md` |
+| Hermes | `MEMORY.md`, `USER.md` |
+| DeepSeek Harness | `AGENTS.md` |
+| Pi, ZCode | no imported file is auto-injected |
+
+Notes read on demand, raw session evidence, and recall through dachshund's MCP
+library are not counted. Every memory shows an approximate word count (CJK
+characters plus Latin word sequences) and its agent page reports how many notes
+and words that agent loads automatically. Pulse totals those figures across
+installed agents so the injected context size is visible in one place.
 
 ## Shared Memory Protocol
 

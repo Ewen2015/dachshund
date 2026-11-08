@@ -6,6 +6,7 @@ import {
   memoryCategoryCounts,
   type MemoryCategoryId
 } from '../../../shared/memory-taxonomy'
+import { formatWordCount } from '../../../shared/text-stats'
 import { accentFor, relativeTime, uniqueSources } from '../lib/format'
 import { AgentLogo } from './AgentLogo'
 import { AgentStack } from './AgentStack'
@@ -232,6 +233,14 @@ export function PulseView({
   const echoShare = visible.length ? Math.round((echoes.length / visible.length) * 100) : 0
   const median = medianAge(visible)
   const fresh = visible.filter((memory) => Date.now() - memory.updatedAt < 7 * DAY).length
+  const sessionAgents = installed
+    .filter((agent) => agent.sessionNotes > 0)
+    .sort(
+      (left, right) =>
+        right.sessionWords - left.sessionWords || left.name.localeCompare(right.name)
+    )
+  const sessionNotes = sessionAgents.reduce((total, agent) => total + agent.sessionNotes, 0)
+  const sessionWords = sessionAgents.reduce((total, agent) => total + agent.sessionWords, 0)
 
   const series = useMemo<Series[]>(() => {
     if (breakdown === 'overlap') {
@@ -387,6 +396,53 @@ export function PulseView({
           <span>Median age</span>
           <strong>{ageLabel(median)}</strong>
           <small>{fresh} updated in the last 7 days</small>
+        </div>
+      </section>
+
+      <section className="pulse-panel pulse-session" aria-label="Session context">
+        <div className="pulse-panel-head">
+          <div>
+            <p className="section-label">Session context</p>
+            <h2>What loads into a new session</h2>
+          </div>
+          {sessionNotes > 0 && (
+            <span className="pulse-session-total">
+              {sessionNotes} {sessionNotes === 1 ? 'note' : 'notes'} ·{' '}
+              {formatWordCount(sessionWords)}
+            </span>
+          )}
+        </div>
+        <p className="pulse-session-copy">
+          Files these agents load on their own at session start. Memory read on demand or
+          recalled through MCP is not counted.
+        </p>
+        <div className="pulse-session-list">
+          {sessionAgents.map((agent) => (
+            <button
+              className="pulse-session-row"
+              type="button"
+              key={agent.id}
+              onClick={() => onOpenAgent(agent.id)}
+            >
+              <AgentLogo
+                agentId={agent.id}
+                agentName={agent.name}
+                size={18}
+                shape="circle"
+                decorative
+              />
+              <strong>{agent.name}</strong>
+              <span>
+                {agent.sessionNotes} {agent.sessionNotes === 1 ? 'note' : 'notes'}
+              </span>
+              <span>{formatWordCount(agent.sessionWords)}</span>
+            </button>
+          ))}
+          {sessionAgents.length === 0 && (
+            <p className="mapping-empty">
+              No imported source is loaded automatically. These agents read memory on demand.
+            </p>
+          )}
         </div>
       </section>
 

@@ -64,6 +64,33 @@ try {
   await page.locator('.memory-outline').waitFor({ state: 'visible' })
   await page.waitForTimeout(350)
 
+  const compactDefault = await page.evaluate(() => {
+    const outline = document.querySelector('.memory-outline')
+    const scroll = document.querySelector('.detail-scroll')
+    const detail = document.querySelector('.detail')
+    return {
+      outlineWidth: outline?.getBoundingClientRect().width ?? 0,
+      scrollWidth: scroll?.getBoundingClientRect().width ?? 0,
+      detailWidth: detail?.getBoundingClientRect().width ?? 0,
+      horizontalOverflow: scroll ? scroll.scrollWidth > scroll.clientWidth + 1 : true
+    }
+  })
+  assert.ok(
+    compactDefault.outlineWidth <= 40,
+    `reading pane should default to a collapsed Contents rail, received ${compactDefault.outlineWidth}px`
+  )
+  assert.ok(
+    compactDefault.scrollWidth >= compactDefault.detailWidth - 60,
+    'collapsed Contents rail should give the reading column the pane width'
+  )
+  assert.equal(
+    compactDefault.horizontalOverflow,
+    false,
+    'reading text must wrap instead of overflowing horizontally'
+  )
+  await page.getByRole('button', { name: 'Expand contents' }).click()
+  await page.waitForTimeout(300)
+
   const detailLayout = await page.evaluate(() => {
     const box = (selector) => {
       const element = document.querySelector(selector)

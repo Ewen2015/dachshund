@@ -26,7 +26,7 @@ current local adapter. `-` means no mapping is needed for that row.
 
 | Agent | Identity | Guidance | Knowledge | Current work | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| **Codex** | Split `memory_summary.md` identity section | Summary guidance; `Reusable knowledge` may become `procedure` | Summary knowledge; reusable insight; unmatched sections by content | Explicit task-group goal, constraint, or decision | Task groups, raw threads, SQLite rollouts |
+| **Codex** | No typed profile; identity text stays inside the whole `memory_summary.md` note | No split; guidance text stays inside its file | `memory_summary.md` as one `reference` note | No split; task-group text stays inside the whole `MEMORY.md` note, and `cwd:` is scope only | `MEMORY.md` and `raw_memories.md` as whole `task_rollout` notes; one note per SQLite rollout |
 | **Claude** | Typed `user` topics | Typed `feedback` -> preference/rule; `CLAUDE.md` and rules -> rule | Typed `reference`; `MEMORY.md` index -> reference; feedback outcome -> insight; untyped memory by content | Typed `project` | Session transcripts: not imported; ground truth for checking notes |
 | **WorkBuddy** | `USER.md`, typed `user` | Typed `feedback`; `IDENTITY.md` -> rule | Typed `reference`; feedback outcome -> insight; untyped workspace Markdown by content | Typed `project` | Dated workspace logs |
 | **TRAE** | `user_profile.md` | Rules: not imported | Project memory resolved by content | `project_memory.md` | `topics.md`, `session_memory_*.jsonl` |
@@ -40,15 +40,47 @@ current local adapter. `-` means no mapping is needed for that row.
 | **GitHub Copilot** | - | Local instructions -> rule | Untyped local memory Markdown resolved by content | - | CLI sessions: not imported |
 | **OpenCode** | - | Global `AGENTS.md` -> rule | Observed memory Markdown resolved by content | - | Sessions: not imported |
 
+## Session context
+
+Category answers where a note belongs; it does not say whether the agent reads
+it by itself. dachshund derives a second, path-based label for that: a memory is
+tagged **In new session** when its source file is loaded automatically at
+session start. The label comes from the source path, so existing libraries keep
+it without a rescan.
+
+| Agent | Sources counted as session context |
+| --- | --- |
+| Claude | `CLAUDE.md` and `MEMORY.md` indexes, within Claude's own caps |
+| Codex | `memory_summary.md`; `MEMORY.md` and `raw_memories.md` stay on demand |
+| Gemini CLI | `GEMINI.md` |
+| Cursor | files under `rules/` |
+| GitHub Copilot | `instructions/` and `memories/` |
+| OpenCode | global `AGENTS.md` |
+| WorkBuddy | `IDENTITY.md`, `USER.md`, and `memory/` |
+| Doubao | Agent Mode workspace `MEMORY.md`, not per-session notes |
+| TRAE | `user_profile.md` and `project_memory.md` |
+| Hermes | `MEMORY.md` and `USER.md` |
+| DeepSeek Harness | `AGENTS.md` |
+| Pi, ZCode | None; imported notes are read on demand |
+
+Every memory also carries an approximate word count (CJK characters plus Latin
+word sequences), and each agent page totals the notes and words it loads at
+session start. Pulse sums those figures across installed agents, so the size of
+the injected context is visible without opening each agent.
+
+The source rules live in [`src/shared/session-context.ts`](../src/shared/session-context.ts)
+and the counter in [`src/shared/text-stats.ts`](../src/shared/text-stats.ts).
+
+
 ## Native source details
 
 | Agent | Native source | Imported | Target |
 | --- | --- | --- | --- |
-| **Codex** | `~/.codex/memories/memory_summary.md` | Yes, split by `##` heading | Each section is classified by heading and content |
-| **Codex** | `# Task Group:` / `## Task Group:` in `MEMORY.md` | Yes | `task_rollout`, or an explicit narrower kind |
-| **Codex** | `Reusable knowledge` section | Yes | `insight` or `procedure` as a separate record |
-| **Codex** | `## Thread` in `raw_memories.md` | Yes | `task_rollout` |
-| **Codex** | `stage1_outputs` in `memories_1.sqlite` | When schema matches | `task_rollout` plus extracted reusable knowledge |
+| **Codex** | `~/.codex/memories/memory_summary.md` | Yes, as one whole note | `reference`; tagged **In new session** because Codex recalls it into a later chat |
+| **Codex** | `~/.codex/memories/MEMORY.md` | Yes, as one whole note | `task_rollout`; not split by task group, thread, or heading |
+| **Codex** | `~/.codex/memories/raw_memories.md` | Yes, as one whole note | `task_rollout`; not split by `## Thread` |
+| **Codex** | `Reusable knowledge` sections | No separate record | Stays inside the file that contains it |
+| **Codex** | `stage1_outputs` in `memories_1.sqlite` | When schema matches | One `task_rollout` per rollout row |
 | **Codex** | `cwd:` / `cwd=` | Metadata | Project scope only |
 | **Claude** | Claude Code project `memory/*.md`, including the `MEMORY.md` index | Yes | Typed notes normalized by type and content; the injected index becomes `reference` tagged `memory-index` and `project-index` |
 | **Claude** | Claude Code `CLAUDE.md`, `rules/*.md`, global `memory/MEMORY.md` and topics | Yes | Rules and typed/global memory; the global index becomes `reference` tagged `memory-index` and `global-index` |

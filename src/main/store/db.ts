@@ -25,6 +25,8 @@ import {
   normalizeMemoryStatus
 } from '../../shared/memory-taxonomy'
 import { deriveSummary, summaryOf } from '../../shared/memory-summary'
+import { sourceLoadsIntoSession } from '../../shared/session-context'
+import { countWords } from '../../shared/text-stats'
 import { DB_PATH } from '../paths'
 
 type Row = Record<string, unknown>
@@ -390,6 +392,38 @@ export class Db {
       .run(installed ? 1 : 0, configPath, id)
   }
 
+  private sessionContextStats(): Map<string, { notes: number; words: number }> {
+    const stats = new Map<string, { notes: number; words: number }>()
+    const rows = this.db
+      .prepare(`
+        SELECT m.id, m.content, s.agent_id, s.path
+        FROM sources s
+        JOIN memories m ON m.id = s.memory_id
+        WHERE m.archived = 0 AND (m.superseded_by IS NULL OR m.superseded_by = '')
+      `)
+      .all() as Row[]
+    const wordMemo = new Map<string, number>()
+    const seen = new Set<string>()
+    for (const row of rows) {
+      const agentId = str(row.agent_id)
+      const memoryId = str(row.id)
+      if (!sourceLoadsIntoSession(agentId, str(row.path))) continue
+      const key = `${agentId}|${memoryId}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      let words = wordMemo.get(memoryId)
+      if (words === undefined) {
+        words = countWords(str(row.content))
+        wordMemo.set(memoryId, words)
+      }
+      const entry = stats.get(agentId) ?? { notes: 0, words: 0 }
+      entry.notes += 1
+      entry.words += words
+      stats.set(agentId, entry)
+    }
+    return stats
+  }
+
   listAgents(): AgentSummary[] {
     const rows = this.db.prepare('SELECT * FROM agents ORDER BY installed DESC, name ASC').all() as Row[]
     const counts = this.db
@@ -406,9 +440,11 @@ export class Db {
     const countMap = new Map(
       counts.map((c) => [str(c.agent_id), { memories: num(c.memories), sources: num(c.sources) }])
     )
+    const sessionMap = this.sessionContextStats()
     const agents: AgentSummary[] = rows.map((row) => {
       const id = str(row.id)
       const count = countMap.get(id)
+      const session = sessionMap.get(id)
       return {
         id,
         name: str(row.name),
@@ -420,6 +456,8 @@ export class Db {
         home: str(row.home) || null,
         memoryCount: count?.memories ?? 0,
         sourceCount: count?.sources ?? 0,
+        sessionNotes: session?.notes ?? 0,
+        sessionWords: session?.words ?? 0,
         shared: bool(row.shared),
         mcpInstalled: bool(row.mcp_installed),
         mcpConfigPath: str(row.mcp_config_path) || null,
@@ -842,6 +880,26 @@ export class Db {
     return row ? this.rowToSourceRecord(row) : null
   }
 
+  sourceRecordsForAgent(agentId: string): SourceRecord[] {
+    const rows = this.db
+      .prepare('SELECT * FROM source_records WHERE agent_id = ?')
+      .all(agentId) as Row[]
+    return rows.map((row) => this.rowToSourceRecord(row))
+  }
+
+  markSuperseded(memoryId: string, canonicalId: string): boolean {
+    if (memoryId === canonicalId) return false
+    const result = this.db
+      .prepare(`
+        UPDATE memories SET superseded_by = ?, status = 'superseded'
+        WHERE id = ? AND archived = 0
+          AND (superseded_by IS NULL OR superseded_by = '')
+      `)
+      .run(canonicalId, memoryId)
+    if (result.changes > 0) this.reindex(memoryId)
+    return result.changes > 0
+  }
+
   /**
    * One memory can hold several sources with identical content. Each source may
    * project that content with its own title, tags and kind, so only one of them
@@ -970,6 +1028,7 @@ export class Db {
         SELECT id FROM memories
         WHERE archived = 0
           AND source_missing = 0
+          AND (superseded_by IS NULL OR superseded_by = '')
           AND id IN (
             SELECT memory_id FROM source_records
             WHERE agent_id = ?
@@ -1050,6 +1109,13 @@ export class Db {
       const sources = sourceMap.get(id) ?? []
       const content = str(row.content)
       const summary = summaryOf(content, str(row.summary))
+      const injectedBy = [
+        ...new Set(
+          sources
+            .filter((source) => sourceLoadsIntoSession(source.agentId, source.path))
+            .map((source) => source.agentId)
+        )
+      ]
       return {
         id,
         title: str(row.title),
@@ -1069,6 +1135,8 @@ export class Db {
         sourceMissing: bool(row.source_missing),
         sources,
         echoCount: new Set(sources.map((s) => s.agentId)).size,
+        wordCount: countWords(content),
+        injectedBy,
         score: withScore && row.score !== undefined ? num(row.score) : undefined
       }
     })

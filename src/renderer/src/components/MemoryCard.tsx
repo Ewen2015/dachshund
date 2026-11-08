@@ -7,6 +7,11 @@ import {
   statusLabel
 } from '../../../shared/memory-taxonomy'
 import { accentFor, kindLabel, relativeTime, uniqueSources } from '../lib/format'
+import {
+  SESSION_CONTEXT_LABEL,
+  sessionContextExplanation
+} from '../../../shared/session-context'
+import { formatWordCount } from '../../../shared/text-stats'
 import { AgentLogo } from './AgentLogo'
 import { AgentStack } from './AgentStack'
 
@@ -22,6 +27,9 @@ export function MemoryCard({
   const sources = uniqueSources(memory.sources)
   const accent = accentFor(sources[0]?.agentId ?? 'dachshund')
   const category = categoryDefinition(categoryForKind(memory.kind))
+  const injectedNames = memory.injectedBy.map(
+    (agentId) => sources.find((source) => source.agentId === agentId)?.agentName ?? agentId
+  )
   return (
     <article
       className={`memory-card ${selected ? 'selected' : ''}`}
@@ -68,6 +76,14 @@ export function MemoryCard({
         <p>{memory.excerpt}</p>
         <div className="card-foot">
           <div className="card-tags">
+            {injectedNames.length > 0 && (
+              <span className="tag session-tag" title={sessionContextExplanation(injectedNames)}>
+                {SESSION_CONTEXT_LABEL}
+              </span>
+            )}
+            <span className="tag word-tag" title="Approximate reading size">
+              {formatWordCount(memory.wordCount)}
+            </span>
             <span className="tag project-tag">
               <span className="meta-key">Scope</span>
               {scopeLabel(memory.scope)}

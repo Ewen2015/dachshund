@@ -19,6 +19,8 @@ export interface AgentSummary {
   home: string | null
   memoryCount: number
   sourceCount: number
+  sessionNotes: number
+  sessionWords: number
   shared: boolean
   mcpInstalled: boolean
   mcpConfigPath: string | null
@@ -54,6 +56,8 @@ export interface MemorySummary {
   sourceMissing: boolean
   sources: MemorySource[]
   echoCount: number
+  wordCount: number
+  injectedBy: string[]
   score?: number
 }
 

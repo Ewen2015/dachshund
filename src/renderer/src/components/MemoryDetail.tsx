@@ -10,6 +10,11 @@ import {
   statusLabel
 } from '../../../shared/memory-taxonomy'
 import { formatDate, kindLabel, uniqueSources } from '../lib/format'
+import {
+  SESSION_CONTEXT_LABEL,
+  sessionContextExplanation
+} from '../../../shared/session-context'
+import { formatWordCount } from '../../../shared/text-stats'
 import { AgentLogo } from './AgentLogo'
 import {
   ArchiveIcon,
@@ -73,16 +78,21 @@ export function MemoryDetail({
   const outlineJumpTimer = useRef<number | null>(null)
   const [outline, setOutline] = useState<OutlineItem[]>([])
   const [activeOutlineId, setActiveOutlineId] = useState<string | null>(null)
-  const [outlineCollapsed, setOutlineCollapsed] = useState(false)
+  // The reading pane is narrow, so keep the text column wide by default.
+  // Full view has room for the contents rail to stay open.
+  const [outlineCollapsed, setOutlineCollapsed] = useState(!expanded)
   const sources = uniqueSources(memory.sources)
+  const injectedNames = memory.injectedBy.map(
+    (agentId) => sources.find((source) => source.agentId === agentId)?.agentName ?? agentId
+  )
   const category = categoryDefinition(categoryForKind(memory.kind))
   const shared = sources.some(
     (source) => source.agentId === 'dachshund' || source.path.startsWith('mcp://')
   )
 
   useEffect(() => {
-    setOutlineCollapsed(false)
-  }, [memory.id])
+    setOutlineCollapsed(!expanded)
+  }, [memory.id, expanded])
 
   useEffect(() => {
     if (!activeOutlineId || outlineCollapsed) return
@@ -267,6 +277,18 @@ export function MemoryDetail({
               <span className="meta-key">Status</span>
               {statusLabel(memory.status)}
             </span>
+            <span className="tag word-tag">
+              <span className="meta-key">Size</span>
+              {formatWordCount(memory.wordCount)}
+            </span>
+            {injectedNames.length > 0 && (
+              <span
+                className="tag session-tag"
+                title={sessionContextExplanation(injectedNames)}
+              >
+                {SESSION_CONTEXT_LABEL}
+              </span>
+            )}
             {memory.supersededBy && <span className="tag tag-warning">Superseded</span>}
             {memory.sourceMissing && <span className="tag tag-warning">Source missing</span>}
             {memory.tags.map((tag) => (
@@ -324,6 +346,11 @@ export function MemoryDetail({
               <p className="echo-note">
                 A newer memory ({memory.supersededBy}) covers this one. It stays in the library for
                 provenance and is hidden from recall unless superseded records are requested.
+              </p>
+            )}
+            {injectedNames.length > 0 && (
+              <p className="echo-note session-note">
+                {sessionContextExplanation(injectedNames)}
               </p>
             )}
             {memory.sourceMissing && (

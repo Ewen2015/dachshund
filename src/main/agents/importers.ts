@@ -764,258 +764,74 @@ function codexProject(section: string): string | null {
   return section.match(/^\s*task_group\s*:\s*(.+)$/m)?.[1]?.trim() ?? null
 }
 
-function codexReusableKnowledge(section: string): string[] {
-  const blocks: string[] = []
-  const lines = section.split('\n')
-  let current: string[] | null = null
-  const finish = (): void => {
-    if (!current) return
-    const content = current.join('\n').trim()
-    if (content) blocks.push(content)
-    current = null
-  }
-
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (/^#{0,4}\s*Reusable knowledge:?\s*$/i.test(trimmed)) {
-      finish()
-      current = []
-      continue
-    }
-    if (
-      current &&
-      (/^#{1,6}\s+/.test(trimmed) ||
-        /^(?:References|Preference signals|Key steps|Failures and how to do differently|Outcome|Task \d+):\s*$/i.test(
-          trimmed
-        ))
-    ) {
-      finish()
-      continue
-    }
-    if (current) current.push(line)
-  }
-  finish()
-  return blocks
-}
-
-function codexTaskGroupKind(section: string): string {
-  const explicit = section.match(/^(?:kind|type):\s*([a-z_-]+)\s*$/im)?.[1]
-  if (!explicit) return 'task_rollout'
-  const kind = normalizeMemoryKind(explicit, section)
-  return [
-    'goal',
-    'constraint',
-    'decision',
-    'rule',
-    'preference',
-    'insight',
-    'procedure',
-    'task_rollout'
-  ].includes(kind)
-    ? kind
-    : 'task_rollout'
-}
-
-function codexKnowledgeMemories(input: {
-  body: string
-  title: string
-  project: string | null
-  tags: string[]
-  file: string
-  sourceRef: string
-  createdAt: number
-  updatedAt: number
-  agent: AgentDefinition
-}): ImportedMemory[] {
-  return codexReusableKnowledge(input.body).map((content, index) => {
-    const title = `${input.title} · reusable knowledge`
-    const kind = /(^|\n)\s*(?:1\.|[-*]\s+step|##\s+(?:steps|procedure|workflow))/i.test(content)
-      ? 'procedure'
-      : inferTextKind(content, 'insight')
-    return {
-      title: title.length > 110 ? `${title.slice(0, 107).trimEnd()}…` : title,
-      content,
-      kind,
-      scope: input.project ? 'project' : 'user',
-      authority: 'agent_observed',
-      project: input.project,
-      tags: [...new Set([...input.tags, 'codex', 'reusable-knowledge'])],
-      createdAt: input.createdAt,
-      updatedAt: input.updatedAt,
-      agentId: input.agent.id,
-      agentName: input.agent.name,
-      sourcePath: input.file,
-      sourceRef: `${input.sourceRef}:knowledge:${index + 1}`
-    }
-  })
-}
-
 function importCodexMarkdown(agent: AgentDefinition): ImportedMemory[] {
   const out: ImportedMemory[] = []
   const memoriesDir = path.join(agent.home, 'memories')
   const mainFile = path.join(memoriesDir, 'MEMORY.md')
   const rawMain = readText(mainFile)
-  if (rawMain) {
+  if (rawMain?.trim()) {
     const { created, updated } = times(mainFile)
-    const groups = rawMain.split(/^#{1,2}\s+Task Group:\s*/m).slice(1)
-    for (const group of groups) {
-      const lines = group.split('\n')
-      const title = (lines.shift() ?? '').trim() || 'Codex task memory'
-      const body = lines.join('\n').trim()
-      if (!body) continue
-      const project = codexProject(group)
-      const tags = [...new Set(['codex', 'task-group', ...codexTags(group)])]
-      out.push({
-        title,
-        content: body,
-        kind: codexTaskGroupKind(body),
-        scope: project ? 'project' : 'user',
-        authority: 'agent_observed',
-        project,
-        tags,
-        createdAt: created,
-        updatedAt: updated,
-        agentId: agent.id,
-        agentName: agent.name,
-        sourcePath: mainFile,
-        sourceRef: `codex:group:${title}`
-      })
-      out.push(
-        ...codexKnowledgeMemories({
-          body,
-          title,
-          project,
-          tags,
-          file: mainFile,
-          sourceRef: `codex:group:${title}`,
-          createdAt: created,
-          updatedAt: updated,
-          agent
-        })
-      )
-    }
+    const project = codexProject(rawMain)
+    out.push({
+      title: 'Codex memory',
+      content: rawMain.trim(),
+      kind: 'task_rollout',
+      scope: project ? 'project' : 'user',
+      authority: 'agent_observed',
+      project,
+      tags: [...new Set(['codex', 'memory-handbook', ...codexTags(rawMain)])],
+      createdAt: created,
+      updatedAt: updated,
+      agentId: agent.id,
+      agentName: agent.name,
+      sourcePath: mainFile,
+      sourceRef: 'codex:memory-handbook'
+    })
   }
 
   const rawFile = path.join(memoriesDir, 'raw_memories.md')
   const raw = readText(rawFile)
-  if (raw) {
+  if (raw?.trim()) {
     const { created, updated } = times(rawFile)
-    const threads = raw.split(/^## Thread\s+`?/m).slice(1)
-    for (const thread of threads) {
-      const [idLine, ...rest] = thread.split('\n')
-      const threadId = idLine.replace(/`$/, '').trim()
-      const body = rest.join('\n').trim()
-      if (!body) continue
-      const description = body.match(/^description:\s*(.+)$/m)?.[1]?.trim()
-      const title = description
-        ? description.slice(0, 110).trimEnd()
-        : `Codex thread ${threadId.slice(0, 8)}`
-      const project = codexProject(body)
-      const tags = [
-        ...new Set([
-          'codex',
-          'thread',
-          ...(body.match(/^keywords:\s*(.+)$/m)?.[1]?.split(',').map((tag) => tag.trim()).filter(Boolean) ?? [])
-        ])
-      ]
-      out.push({
-        title,
-        content: body,
-        kind: 'task_rollout',
-        scope: project ? 'project' : 'user',
-        authority: 'agent_observed',
-        project,
-        tags,
-        createdAt: created,
-        updatedAt: updated,
-        agentId: agent.id,
-        agentName: agent.name,
-        sourcePath: rawFile,
-        sourceRef: threadId
-      })
-      out.push(
-        ...codexKnowledgeMemories({
-          body,
-          title,
-          project,
-          tags,
-          file: rawFile,
-          sourceRef: threadId,
-          createdAt: created,
-          updatedAt: updated,
-          agent
-        })
-      )
-    }
+    const project = codexProject(raw)
+    out.push({
+      title: 'Codex raw memories',
+      content: raw.trim(),
+      kind: 'task_rollout',
+      scope: project ? 'project' : 'user',
+      authority: 'agent_observed',
+      project,
+      tags: ['codex', 'raw-memories'],
+      createdAt: created,
+      updatedAt: updated,
+      agentId: agent.id,
+      agentName: agent.name,
+      sourcePath: rawFile,
+      sourceRef: 'codex:raw-memories'
+    })
   }
 
   const summaryFile = path.join(memoriesDir, 'memory_summary.md')
   const summary = readText(summaryFile)
-  if (summary) {
+  if (summary?.trim()) {
     const { created, updated } = times(summaryFile)
-    const headings = [...summary.matchAll(/^##\s+(.+)$/gm)]
-    if (headings.length) {
-      headings.forEach((heading, index) => {
-        const sectionTitle = heading[1].trim()
-        const start = (heading.index ?? 0) + heading[0].length
-        const end = headings[index + 1]?.index ?? summary.length
-        const content = summary.slice(start, end).trim()
-        if (!content) return
-        const headingKey = sectionTitle.toLowerCase()
-        const kind = /profile|user|about|identity/.test(headingKey)
-          ? 'profile'
-          : /preference/.test(headingKey)
-            ? 'preference'
-            : /rule|instruction/.test(headingKey)
-              ? normalizeMemoryKind(headingKey, content)
-              : /workflow|procedure|steps/.test(headingKey)
-                ? 'procedure'
-                : /goal|milestone/.test(headingKey)
-                  ? 'goal'
-                  : /constraint|limit|boundary/.test(headingKey)
-                    ? 'constraint'
-                    : /decision/.test(headingKey)
-                      ? 'decision'
-                      : /current|active work|project/.test(headingKey)
-                        ? normalizeMemoryKind('project', content)
-                        : /index|reference|link/.test(headingKey)
-                          ? 'reference'
-                  : /fact|knowledge/.test(headingKey)
-                    ? 'fact'
-                    : inferTextKind(content, 'fact')
-        out.push({
-          title: sectionTitle.length > 110 ? `${sectionTitle.slice(0, 107)}…` : sectionTitle,
-          content,
-          kind,
-          scope: 'user',
-          authority: 'inferred',
-          project: null,
-          tags: ['codex', 'memory-summary'],
-          createdAt: created,
-          updatedAt: updated,
-          agentId: agent.id,
-          agentName: agent.name,
-          sourcePath: summaryFile,
-          sourceRef: `codex:memory-summary:${index + 1}`
-        })
-      })
-    } else {
-      out.push({
-        title: 'Codex memory summary',
-        content: summary,
-        kind: inferTextKind(summary, 'fact'),
-        scope: 'user',
-        authority: 'inferred',
-        project: null,
-        tags: ['codex', 'memory-summary'],
-        createdAt: created,
-        updatedAt: updated,
-        agentId: agent.id,
-        agentName: agent.name,
-        sourcePath: summaryFile,
-        sourceRef: 'codex:memory-summary'
-      })
-    }
+    out.push({
+      title: 'Codex memory summary',
+      content: summary.trim(),
+      // One summary file covers identity, preferences, tips, and memory notes,
+      // so it is indexed as a reference rather than forced into one topic.
+      kind: 'reference',
+      scope: 'user',
+      authority: 'inferred',
+      project: null,
+      tags: ['codex', 'memory-summary'],
+      createdAt: created,
+      updatedAt: updated,
+      agentId: agent.id,
+      agentName: agent.name,
+      sourcePath: summaryFile,
+      sourceRef: 'codex:memory-summary'
+    })
   }
   return out
 }
@@ -1061,19 +877,6 @@ function importCodexSqlite(agent: AgentDefinition): ImportedMemory[] {
           sourcePath: file,
           sourceRef: threadId
         })
-        out.push(
-          ...codexKnowledgeMemories({
-            body: content,
-            title,
-            project,
-            tags,
-            file,
-            sourceRef: threadId,
-            createdAt: generated,
-            updatedAt: generated,
-            agent
-          })
-        )
       }
     } catch {
       // Codex may be holding a write lock or the schema may be newer.

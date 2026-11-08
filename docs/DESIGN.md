@@ -105,10 +105,19 @@ the collar accent, not from decorative typography.
 - Memory detail opens as a right-side inspector rather than replacing the feed.
   The inspector can expand into a full-window reading view; Escape collapses
   the reading view before closing the inspector.
-- The Contents rail keeps a readable 168 to 184 px width in the compact
-  inspector, caps visual indentation after two levels, and uses single-line
-  ellipsis with complete hover and accessibility labels. Its rows never shrink
-  vertically, and the active section scrolls into view within the rail.
+- The compact inspector defaults its Contents rail to collapsed, so the
+  reading column gets the full width of the pane; the rail opens on request
+  and keeps a readable 168 to 184 px width. It caps visual indentation after
+  two levels and uses single-line ellipsis with complete hover and
+  accessibility labels. Its rows never shrink vertically, and the active
+  section scrolls into view within the rail. The full-window reading view has
+  room to open the rail by default, and it can still be collapsed.
+- Long paths and other unbroken strings wrap inside the reading column instead
+  of pushing the pane into horizontal scroll.
+- Memories loaded into an agent's new session carry a quiet green **In new
+  session** label, with the reason on the detail page. Every memory shows an
+  approximate word count, and Pulse summarizes the notes and words each agent
+  injects at session start.
 - Agent memory views pair the native classification with an expandable,
   single-diagram explanation of the agent's write, persistence and recall path.
 - Agent lists use memory count descending as the primary order. Installed state,
