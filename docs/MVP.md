@@ -152,6 +152,17 @@ Verified in this repository:
   version `0.1.28`, and included an executable MCP bridge.
 - The packaged `Contents/Resources/mcp/index.cjs` from `0.1.28` passed the
   five-tool MCP smoke test.
+- `release/dachshund-0.1.29-arm64.dmg` was produced on 2026-11-08 with SHA-256
+  `96219dbc054b119e6b454bdbaf90b7ad7984d622ed8c1ac717528d008058fac5`.
+- The packaged `0.1.29` app launched against a copy of the real library,
+  rendered 83 memories with 35 **In new session** labels, and showed a word
+  count on every card.
+- The built app's first scan superseded 190 legacy Codex split notes; later
+  launches left 34 active Codex notes and no legacy splits.
+- The `0.1.29` DMG mounted read-only, contained a valid ad-hoc-signed app at
+  version `0.1.29`, and included an executable MCP bridge.
+- The packaged `Contents/Resources/mcp/index.cjs` from `0.1.29` passed the
+  five-tool MCP smoke test.
 - Layout captures cover 46 states at 920 x 700, 800 x 600, sidebar navigation,
   and the 420 x 620 menu bar panel without horizontal overflow.
 - Closing or minimizing a fullscreen main window exits the macOS fullscreen
@@ -508,6 +519,19 @@ token are not a defense against a compromised account.
   `~/Library/Logs/dachshund/startup-error.log` and shows an error dialog
   instead of leaving an invisible background process.
 
+#### 0.1.29: Whole Codex Files and Session Context
+
+- imported Codex `MEMORY.md`, `raw_memories.md`, and `memory_summary.md` as
+  one note each instead of splitting headings, threads, and reusable
+  knowledge;
+- superseded the notes created by the old split import while keeping them
+  inspectable;
+- labeled memories that an agent loads at session start and added a word count
+  to every note;
+- reported injected notes and words on agent pages and Pulse;
+- defaulted the detail Contents rail to collapsed and widened the reading
+  column.
+
 ### Next
 
 - near-duplicate suggestions;
@@ -516,7 +540,7 @@ token are not a defense against a compromised account.
 - preserved supersession history;
 - user-approved cleanup rather than automatic silent rewrites.
 
-#### 0.1.29: Recall Quality
+#### 0.1.30: Recall Quality
 
 - optional local embeddings;
 - hybrid lexical and semantic ranking;
@@ -524,7 +548,7 @@ token are not a defense against a compromised account.
 - context budget controls;
 - retrieval evaluation corpus.
 
-#### 0.1.30: Distribution
+#### 0.1.31: Distribution
 
 - signed and notarized universal build;
 - update channel;

@@ -1,6 +1,6 @@
 {
   "name": "dachshund",
-  "version": "0.1.28",
+  "version": "0.1.29",
   "description": "All your agents. One memory.",
   "main": "./out/main/index.js",
   "author": "Ewen Wang",
