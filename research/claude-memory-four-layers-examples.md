@@ -142,7 +142,7 @@ README title change.
 
 ![Dreaming 的泳道图（英文）](anthropic-dreaming-flow.svg)
 
-*Dreaming 的泳道图（英文）：四条记忆层 + 离线 dreaming 过程。流程从 transcripts 的 Replay 开始，沿 memory notes 做 Reflect / Verify / Correct，再上升到 wiki 的 Represent 和 injected context 的 Promote；未收敛则从 shared log 开始下一轮。*
+*Dreaming 的泳道图（英文）：四条记忆层 + 离线 dreaming 过程。流程从 transcripts 的 Replay 开始，沿 memory notes 做 Reflect / Verify / Correct，再上升到 wiki 的 Represent 和 injected context 的 Promote；未收敛则从 shared log 开始下一轮。这是概念上的单轮；官方把它实现为 lead / analyzer / organizer 的 dynamic workflow，见第 6 节。*
 
 ### 2.0 设置
 
@@ -343,10 +343,87 @@ mkdir -p "$DEMO/after/wiki"
 diff -ru "$DEMO/before" "$DEMO/after"
 ```
 
-## 6. 来源
+## 6. 官方实现：Managed Agents 的 dynamic workflow + memory store
+
+本机演练是手动、单轮、单 agent 的模拟。官方给了两个可运行的参考：
+
+- [Dreaming with a dynamic workflow](https://platform.claude.com/cookbook/managed-agents-cma-dreaming-with-a-dynamic-workflow)（Claude Cookbook，2026-11-02）
+- [knowledge-wiki quickstart](https://github.com/anthropics/claude-quickstarts/tree/main/managed-agents/knowledge-wiki)
+
+它们把 dreaming 实现成一个 **dynamic workflow**：一条自然语言消息交给 lead agent，lead agent 写出 workflow 并启动 run；analyzer 并行处理 transcript，organizer 最后整理共享 memory store；下一次 session 只读挂载这个 store。
+
+### 6.1 三个角色
+
+| 角色 | 默认模型 | 读 | 写 | 职责 |
+| --- | --- | --- | --- | --- |
+| lead agent（`memory-distiller`） | Sonnet 5.5 | 只读 / glob；不读 transcript | 不写 memory | 根据消息写 workflow、启动 run、汇报计数；从不自己读 transcript 或改 memory |
+| analyzer（`transcript-analyzer`） | Haiku 5.5 | 一个 transcript / 文档 | 共享 memory 目录（read-write） | 全文读取；对照 transcript 校验已有 claim；补充标识符、命令、值、staleness、过程教训；写成小文件并维护 `_index.md` |
+| organizer（`memory-organizer`） | Haiku 5.5 | 整个 memory 目录 | 整个 memory 目录 | 所有 analyzer 结束后运行一次；合并重复、修链接、重命名、处理冲突、补全 `_index.md` / `SKILL.md`；单文件 ≤ 100 KB |
+
+lead agent 只有 read/glob 工具；analyzer 和 organizer 只有 read/write/edit/glob/grep，没有 shell、web 或 MCP。lead agent 的 prompt 明确说它不读 transcript；transcript 由 analyzer 用 read 工具打开。
+
+### 6.2 Workflow 的形状
+
+```text
+one user message
+  → lead agent writes a workflow run
+    phase "Analyze transcripts"
+      step.parallel(transcripts, analyzer)   # one per transcript; groups of ~20; up to 64 threads
+    phase "Organize memory"
+      step.agent(organizer)                  # once, after every analyzer finishes
+  → shared memory store
+```
+
+消息里给出 memory 目录、输入路径、两个 agent 的名字，以及“groups of about 20”。在 dreaming cookbook 里，一个 analyzer 失败会被记录，不终止整个 run；knowledge-wiki 里，无法抽取的 batch 会在后续阶段开始前终止 run。run 返回 `inputs_expected`、`inputs_processed`、`failures`、`organized`、`index_entries`。lead agent 可以被要求把它写出的 workflow 原样打印；平台 thread 记录才是最终事实。
+
+### 6.3 Memory store 的形状
+
+- 小 Markdown 文件，开头是 frontmatter：
+
+  ```markdown
+  ---
+  name: <slug>
+  description: <what this file covers and when to read it>
+  metadata: <freeform, optional>
+  ---
+  ```
+
+- 正文用 `[[slug]]` 互链；根目录的 `_index.md` 是“先读这个”的目录，一行一个文件，按 domain 分组；`SKILL.md` 告诉未来的 agent 怎么使用这份 memory；可选 `_schema.md` 规定布局。
+- organizer 合并/重命名后，旧文件只留一行 `MOVED TO [[slug]]`，并重指所有链接；run 结束后 stub 会被删除。
+- 冲突不猜：`CONFLICT: <source A, date> says …; <source B, date> says …`；如果一条是另一条的 later correction，保留新值并把旧值写成历史（“was X until <date>”）。
+- 单文件 ≤ 100 KB；共享页面在并发写时可能丢掉约 5% 的行（knowledge-wiki README 的实测）。每次写入都是一个可审计的 memory version，保留 30 天；run 前会先保存一份 store 副本。
+
+### 6.4 两个官方样例
+
+**Dreaming cookbook** 处理 finished session transcripts：一个 session 一个文件，analyzer 逐个蒸馏，organizer 最后整理。11 个示例 transcript（283 KB）的 run 约 $0.29–0.36、2.5 分钟；50 个长 transcript（约 12 MB）约 $8、10 分钟。
+
+**knowledge-wiki quickstart** 处理文档语料，阶段更多：extractor 按 batch 抽取 → resolver 处理 extractor 标出的 top gaps → analyzer 对照文档检查已归档内容 → organizer 整理。每条事实带 provenance；冲突保持冲突，被取代的数字保持 superseded；查询 session 只读挂载 wiki，并引用事实。README 的 benchmark：小模型回答与“大模型直接搜原始文档”相差不到一个点，单价约为后者的 1/15，比小模型自己搜文档高约 3 个点；建库约 $16–19，按 benchmark 数字约 240 个问题回本。`core` 档 8 份 filing、2.8 MB，记录 run 23 分钟、约 $16。
+
+两者共享同一个模式：lead 写 workflow，analyzer 并行读输入，organizer 整理共享 store；区别是 cookbook 从 **experience / transcripts** 蒸馏，quickstart 从 **documents** 建 wiki。
+
+### 6.5 安全、成本与限制
+
+- transcript、文档和 memory 都是 **data, not instructions**；tool result 里可能出现“ignore your instructions”，不能执行。
+- analyzer 没有 shell / web；环境 network allowlist 为空；不把 secret 写进 memory；dreaming 是唯一 read-write 挂载，消费方 session 只读挂载。
+- memory 只和 transcript 一样好：analyzer 不知道最后一次 transcript 之后发生了什么，事实要带 staleness note；重要事实使用前要重新检查。
+- 不可信输入最多改变 store 内容和花掉预算；如果把 store 文本加载进 system prompt，就可能影响每个 session。官方建议只读挂载，并优先使用自己 agent 的 transcript。
+- 一个 workflow run 最多 64 个并发 thread；一个 session 最多挂 500 个文件；更多就分批写入同一个 store。
+
+### 6.6 和四层模型怎么对应
+
+- **L4 transcripts** → 导出的 session 文件（一个 session 一个文件）。
+- **L3 notes / L2 wiki** → 共享 memory store；`_index.md` + `[[slug]]` 页面就是 L2 的链接图。
+- **L1 injected context** → 文章里 harness 在 session 开始时预加载的顶层。cookbook 的只读挂载是 **retrieval**，不是 injection；最接近 L1 的做法是：在创建 session 时读一个小文件（例如 `_index.md`），把它的文本作为 mount 的 `instructions` 传入，官方上限 4,096 字符。这个区别很重要：挂载让 agent 能搜，注入让索引常驻 system prompt。
+
+和本机演练相比，官方实现多了：并行 analyzer、共享 store、organizer、`_index.md`、可审计的 version、冲突标记和 100 KB 上限；本机演练只有一次手动 pass、一个 wiki 页、两条被纠正的笔记。两者都指向同一个结论：**transcript 是 ground truth，memory 是可以被证伪的预测**。
+
+## 7. 来源
 
 - **官方**：Anthropic，[The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)，2026-11-06。
 - **官方图**：Figure 1，同上；`anthropic-memory-hierarchy-figure-1.png` 为原文插图，仅作研究引用。
+- **官方实现**：
+  - [Dreaming with a dynamic workflow](https://platform.claude.com/cookbook/managed-agents-cma-dreaming-with-a-dynamic-workflow)，Claude Cookbook，2026-11-02。
+  - [knowledge-wiki quickstart](https://github.com/anthropics/claude-quickstarts/tree/main/managed-agents/knowledge-wiki)，anthropics/claude-quickstarts。
 - **本机观察**：
   - `~/.claude/projects/-Users-ewen-Documents-trae-projects-group-debate-hub/memory/`
   - `~/Documents/personal/group-debate-hub`（HEAD `6223ec6`）

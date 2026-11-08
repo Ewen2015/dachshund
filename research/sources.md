@@ -36,6 +36,8 @@ Checked **2026-11-07**.
 | Agent | Source | URL | Evidence |
 | --- | --- | --- | --- |
 | Claude | The components of agent memory | https://www.anthropic.com/research/components-of-agent-memory | Official research; index cap and dreaming |
+| Claude | Dreaming with a dynamic workflow | https://platform.claude.com/cookbook/managed-agents-cma-dreaming-with-a-dynamic-workflow | Official cookbook; lead/analyzer/organizer workflow, memory store, costs |
+| Claude | knowledge-wiki quickstart | https://github.com/anthropics/claude-quickstarts/tree/main/managed-agents/knowledge-wiki | Official quickstart; document-to-wiki pipeline, provenance, query benchmark |
 | Claude Code | How Claude remembers your project | https://code.claude.com/docs/en/memory | Official; auto memory, index, topic notes, limits |
 | Claude Desktop | Data storage | https://claude.com/docs/third-party/claude-desktop/data-storage | Official; local topic layout and cloud boundary |
 | Codex | Memories | https://learn.chatgpt.com/codex/customization/memories | Official; off by default, background extraction, local artifacts |
