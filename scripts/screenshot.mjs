@@ -13,15 +13,15 @@ fs.writeFileSync(
   updateManifest,
   JSON.stringify(
     {
-      tag_name: 'v0.1.29',
-      name: 'dachshund v0.1.29',
-      body: 'Codex memory files import whole, memories are labeled when an agent loads them in a new session, word counts expose injected context, and the detail pane gives notes more room.',
-      html_url: 'https://github.com/Ewen2015/dachshund/releases/tag/v0.1.29',
+      tag_name: 'v0.1.30',
+      name: 'dachshund v0.1.30',
+      body: 'Every agent memory now reports whether it loads in a new session, only under a documented condition, or on demand, and the agent page shows why.',
+      html_url: 'https://github.com/Ewen2015/dachshund/releases/tag/v0.1.30',
       assets: [
         {
-          name: 'dachshund-0.1.29-arm64.dmg',
+          name: 'dachshund-0.1.30-arm64.dmg',
           browser_download_url:
-            'https://github.com/Ewen2015/dachshund/releases/download/v0.1.29/dachshund-0.1.29-arm64.dmg'
+            'https://github.com/Ewen2015/dachshund/releases/download/v0.1.30/dachshund-0.1.30-arm64.dmg'
         }
       ]
     },

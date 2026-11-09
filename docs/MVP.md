@@ -163,6 +163,14 @@ Verified in this repository:
   version `0.1.29`, and included an executable MCP bridge.
 - The packaged `Contents/Resources/mcp/index.cjs` from `0.1.29` passed the
   five-tool MCP smoke test.
+- `release/dachshund-0.1.30-arm64.dmg` was produced on 2026-11-09 with SHA-256
+  `c7f30447964af13f230098ad6e7c2667b447705502ece554e010dc53f45ed670`.
+- The packaged `0.1.30` app launched against the demo library, reported version
+  `0.1.30`, and rendered all 16 demo memories.
+- The `0.1.30` DMG mounted read-only, contained a valid ad-hoc-signed app at
+  version `0.1.30`, and included an executable MCP bridge.
+- The packaged `Contents/Resources/mcp/index.cjs` from `0.1.30` passed the
+  five-tool MCP smoke test.
 - Layout captures cover 46 states at 920 x 700, 800 x 600, sidebar navigation,
   and the 420 x 620 menu bar panel without horizontal overflow.
 - Closing or minimizing a fullscreen main window exits the macOS fullscreen
@@ -209,7 +217,7 @@ Verified in this repository:
 The DMG SHA-256 from this build is:
 
 ```text
-2cad024456c4b98105d4f655075b9df77aabb7502803db31ffe61dea7f300739
+c7f30447964af13f230098ad6e7c2667b447705502ece554e010dc53f45ed670
 ```
 
 ## Known Limitations
@@ -532,6 +540,18 @@ token are not a defense against a compromised account.
 - defaulted the detail Contents rail to collapsed and widened the reading
   column.
 
+#### 0.1.30: Session Loading States
+
+- replaced the single **In new session** flag with four source loading states:
+  always, conditional, on demand, and not loaded;
+- recorded whether each rule is official, observed, or inferred, and used
+  Claude `paths` and Cursor rule frontmatter to narrow conditional loading;
+- added an agent-page Context summary with always, conditional, and on-demand
+  note counts;
+- showed a loading badge, basis, and explanation on every native mapping and
+  memory source, with mixed-mode mappings marked **Varies**;
+- added a **Default vs on demand** list to the Learn more panel.
+
 ### Next
 
 - near-duplicate suggestions;
@@ -540,7 +560,7 @@ token are not a defense against a compromised account.
 - preserved supersession history;
 - user-approved cleanup rather than automatic silent rewrites.
 
-#### 0.1.30: Recall Quality
+#### 0.1.31: Recall Quality
 
 - optional local embeddings;
 - hybrid lexical and semantic ranking;
@@ -548,7 +568,7 @@ token are not a defense against a compromised account.
 - context budget controls;
 - retrieval evaluation corpus.
 
-#### 0.1.31: Distribution
+#### 0.1.32: Distribution
 
 - signed and notarized universal build;
 - update channel;

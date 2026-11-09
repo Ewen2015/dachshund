@@ -189,11 +189,11 @@ and notarized.
 
 Verified build:
 
-- output: `release/dachshund-0.1.29-arm64.dmg`
+- output: `release/dachshund-0.1.30-arm64.dmg`
 - SHA-256:
-  `96219dbc054b119e6b454bdbaf90b7ad7984d622ed8c1ac717528d008058fac5`
-- packaged app launch against a copy of the real library and the packaged MCP
-  bridge smoke test pass
+  `c7f30447964af13f230098ad6e7c2667b447705502ece554e010dc53f45ed670`
+- packaged app launch against the demo library and the packaged MCP bridge
+  smoke test pass
 - code signing: ad-hoc only
 - Gatekeeper assessment: fails without Developer ID signing and notarization
 
