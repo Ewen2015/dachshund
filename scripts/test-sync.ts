@@ -5,7 +5,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import matter from 'gray-matter'
 import { nextSyncDelay } from '../src/main/sync-schedule.ts'
-import { sourceLoadsIntoSession } from '../src/shared/session-context.ts'
+import { sourceContextLoad, sourceLoadsIntoSession } from '../src/shared/session-context.ts'
 import { countWords } from '../src/shared/text-stats.ts'
 
 async function main(): Promise<void> {
@@ -35,6 +35,78 @@ async function main(): Promise<void> {
     false
   )
   assert.equal(sourceLoadsIntoSession('pi', '/Users/e/.pi/agent/sessions/x.jsonl'), false)
+
+  const loadMode = (agent: string, file: string, tags: string[] = []): string =>
+    sourceContextLoad(agent, file, tags).mode
+
+  assert.equal(loadMode('claude', '/Users/e/.claude/CLAUDE.md'), 'always')
+  assert.equal(loadMode('claude', '/Users/e/.claude/memory/MEMORY.md'), 'always')
+  assert.equal(loadMode('claude', '/Users/e/.claude/projects/p/memory/topic.md'), 'on-demand')
+  assert.equal(loadMode('claude', '/Users/e/.claude/rules/style.md'), 'always')
+  assert.equal(
+    loadMode('claude', '/Users/e/.claude/rules/api.md', ['rule:path-scoped']),
+    'conditional'
+  )
+  assert.equal(loadMode('codex', '/Users/e/.codex/memories/memory_summary.md'), 'always')
+  assert.equal(loadMode('codex', '/Users/e/.codex/memories/MEMORY.md'), 'on-demand')
+  assert.equal(loadMode('gemini-cli', '/Users/e/.gemini/GEMINI.md', ['gemini-global']), 'always')
+  assert.equal(loadMode('gemini-cli', '/repo/sub/GEMINI.md', ['gemini-nested']), 'conditional')
+  assert.equal(
+    loadMode('cursor', '/Users/e/.cursor/rules/style.mdc', ['cursor:always-apply']),
+    'always'
+  )
+  assert.equal(
+    loadMode('cursor', '/Users/e/.cursor/rules/style.mdc', ['cursor:intelligent']),
+    'conditional'
+  )
+  assert.equal(
+    loadMode('cursor', '/Users/e/.cursor/rules/style.mdc', ['cursor:manual']),
+    'on-demand'
+  )
+  assert.equal(
+    loadMode('copilot', '/Users/e/.copilot/instructions/style.md', ['instructions']),
+    'always'
+  )
+  assert.equal(
+    loadMode('copilot', '/Users/e/.copilot/memories/style.md', ['local-memory']),
+    'on-demand'
+  )
+  assert.equal(
+    loadMode('workbuddy', '/Users/e/.workbuddy/memory/user_memory.md', ['user-memory']),
+    'always'
+  )
+  assert.equal(
+    loadMode('workbuddy', '/repo/.workbuddy/memory/2026-01-01.md', [
+      'workspace-memory',
+      'daily-log'
+    ]),
+    'on-demand'
+  )
+  assert.equal(
+    loadMode('trae', '/repo/memory/projects/p/project_memory.md', ['project-memory']),
+    'always'
+  )
+  assert.equal(
+    loadMode('deepseek-harness', '/Users/e/.dsh/AGENTS.md', ['user-global-instructions']),
+    'always'
+  )
+  assert.equal(loadMode('zcode', '/repo/memory/fact.md', ['markdown-memory']), 'on-demand')
+  assert.equal(loadMode('pi', '/Users/e/.pi/agent/sessions/x.jsonl'), 'none')
+
+  assert.equal(
+    sourceContextLoad('workbuddy', '/Users/e/.workbuddy/USER.md', ['user-profile']).basis,
+    'observed'
+  )
+  assert.equal(
+    sourceContextLoad('trae', '/repo/memory/user_profile.md', ['user-profile']).basis,
+    'inferred'
+  )
+  assert.equal(
+    sourceContextLoad('doubao', '/x/agent_mode/workspace/memory/MEMORY.md', [
+      'doubao-workspace'
+    ]).basis,
+    'observed'
+  )
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dachshund-sync-'))
   const fakeHome = path.join(root, 'home')

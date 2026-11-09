@@ -11,6 +11,8 @@ import {
 } from '../../../shared/memory-taxonomy'
 import { formatDate, kindLabel, uniqueSources } from '../lib/format'
 import {
+  CONTEXT_LOAD_BASIS_LABELS,
+  CONTEXT_LOAD_LABELS,
   SESSION_CONTEXT_LABEL,
   sessionContextExplanation
 } from '../../../shared/session-context'
@@ -85,6 +87,14 @@ export function MemoryDetail({
   const injectedNames = memory.injectedBy.map(
     (agentId) => sources.find((source) => source.agentId === agentId)?.agentName ?? agentId
   )
+  const conditionalLoad =
+    injectedNames.length === 0
+      ? memory.contextLoads.find((load) => load.mode === 'conditional')
+      : undefined
+  const loadFor = (agentId: string, sourcePath: string) =>
+    memory.contextLoads.find(
+      (load) => load.agentId === agentId && load.path === sourcePath
+    )
   const category = categoryDefinition(categoryForKind(memory.kind))
   const shared = sources.some(
     (source) => source.agentId === 'dachshund' || source.path.startsWith('mcp://')
@@ -289,6 +299,11 @@ export function MemoryDetail({
                 {SESSION_CONTEXT_LABEL}
               </span>
             )}
+            {conditionalLoad && (
+              <span className="tag session-tag is-conditional" title={conditionalLoad.note}>
+                {CONTEXT_LOAD_LABELS.conditional}
+              </span>
+            )}
             {memory.supersededBy && <span className="tag tag-warning">Superseded</span>}
             {memory.sourceMissing && <span className="tag tag-warning">Source missing</span>}
             {memory.tags.map((tag) => (
@@ -328,6 +343,20 @@ export function MemoryDetail({
                         ? 'Written over MCP'
                         : source.path.replace(/^\/Users\/[^/]+/, '~')}
                     </span>
+                    {(() => {
+                      const load = loadFor(source.agentId, source.path)
+                      if (!load) return null
+                      return (
+                        <span className="source-load" title={load.note}>
+                          <span className={`load-badge is-${load.mode}`}>
+                            {CONTEXT_LOAD_LABELS[load.mode]}
+                          </span>
+                          <span className="source-load-basis">
+                            {CONTEXT_LOAD_BASIS_LABELS[load.basis]}
+                          </span>
+                        </span>
+                      )
+                    })()}
                   </div>
                   {!source.path.startsWith('mcp://') && (
                     <button
@@ -351,6 +380,12 @@ export function MemoryDetail({
             {injectedNames.length > 0 && (
               <p className="echo-note session-note">
                 {sessionContextExplanation(injectedNames)}
+              </p>
+            )}
+            {conditionalLoad && (
+              <p className="echo-note session-note">
+                {CONTEXT_LOAD_LABELS.conditional} load: {conditionalLoad.note} (
+                {CONTEXT_LOAD_BASIS_LABELS[conditionalLoad.basis]})
               </p>
             )}
             {memory.sourceMissing && (

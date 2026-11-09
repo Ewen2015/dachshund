@@ -35,10 +35,13 @@ detected agent.
 ## Mechanism Cards
 
 Each agent page keeps the mechanism illustration, or a compact four-stage flow
-for agents without one, and the native-to-shared mapping visible. A collapsed
+for agents without one, and the native-to-shared mapping visible. Every mapping
+row carries its session loading mode and basis, and the page header summarizes
+how many imported notes are always, conditional, or on demand. A collapsed
 **Learn more** panel holds the native-model summary, three lifecycle answers
-(when memory forms, how it is updated, and when it is recalled), the longer
-notes, the official documentation links, and an evidence label.
+(when memory forms, how it is updated, and when it is recalled), a **Default vs
+on demand** list grouped by loading mode, the longer notes, the official
+documentation links, and an evidence label.
 
 The evidence label is conservative:
 
@@ -130,7 +133,8 @@ The original files are not split by task group, thread, or summary heading, and
 `Reusable knowledge` sections are not duplicated into extra notes. That keeps
 one memory per artifact the agent actually maintains. `MEMORY.md` and
 `raw_memories.md` enter the Evidence layer as `task_rollout`; the summary is a
-`reference` because it covers identity, preferences, tips, and notes together.
+`profile` in the Identity layer because it is what Codex recalls about the
+user, even though it also covers preferences, tips, and notes together.
 `cwd:` or `cwd=` is extracted as project scope and displayed separately from the
 category. Records left behind by the older per-section import are superseded by
 their whole-file note and stay inspectable.
@@ -413,30 +417,35 @@ to spawn the bridge without an app restart and record
 
 ## Session Context Labels
 
-A memory is tagged **In new session** when the agent loads its source file by
-itself at session start. The label is derived from the source path, so it stays
-correct for existing libraries without a rescan beyond the normal import.
+A memory is tagged **In new session** only when the agent loads its source file
+automatically at session start. The rule combines the source path with
+frontmatter where the agent exposes a load mode (Cursor `alwaysApply`, Claude
+`paths`), so existing libraries stay correct without a manual rescan.
 
-| Agent | Sources loaded into a new session |
-| --- | --- |
-| Claude | `CLAUDE.md`, `MEMORY.md` indexes (subject to Claude's own caps) |
-| Codex | `memory_summary.md` |
-| Gemini CLI | `GEMINI.md` |
-| Cursor | files under `rules/` |
-| GitHub Copilot | `instructions/` and `memories/` |
-| OpenCode | global `AGENTS.md` |
-| WorkBuddy | `IDENTITY.md`, `USER.md`, and `memory/` |
-| Doubao | Agent Mode workspace `MEMORY.md` (not per-session notes) |
-| TRAE | `user_profile.md`, `project_memory.md` |
-| Hermes | `MEMORY.md`, `USER.md` |
-| DeepSeek Harness | `AGENTS.md` |
-| Pi, ZCode | no imported file is auto-injected |
+| Agent | Always in context | Conditional | On demand |
+| --- | --- | --- | --- |
+| Claude | `CLAUDE.md`, `MEMORY.md` index (first 200 lines or 25 KB) | `.claude/rules/` files with `paths` | memory topic notes |
+| Codex | `memory_summary.md` | - | `MEMORY.md`, `raw_memories.md` |
+| Gemini CLI | global/workspace `GEMINI.md` | nested JIT `GEMINI.md` | - |
+| Cursor | rules with `alwaysApply: true` | rules with `globs` or a description | manual rules, agent definitions |
+| GitHub Copilot | personal `instructions/` | - | `memories/`, selected after a relevance check |
+| OpenCode | global `AGENTS.md` | - | observed memory Markdown |
+| WorkBuddy | `IDENTITY.md`, `USER.md`, user memory (observed) | - | workspace logs |
+| Doubao | Agent Mode workspace `MEMORY.md` (observed) | - | per-session notes |
+| TRAE | `user_profile.md`, `project_memory.md` (inferred) | - | topics, session JSONL |
+| Hermes | `MEMORY.md`, `USER.md` | - | - |
+| DeepSeek Harness | `AGENTS.md` (observed) | - | session and compaction evidence |
+| Pi, ZCode | none imported | - | Pi compaction evidence; ZCode fact files, because ZCode's injected index is not imported |
 
-Notes read on demand, raw session evidence, and recall through dachshund's MCP
-library are not counted. Every memory shows an approximate word count (CJK
-characters plus Latin word sequences) and its agent page reports how many notes
-and words that agent loads automatically. Pulse totals those figures across
-installed agents so the injected context size is visible in one place.
+The basis is recorded per rule in
+[`src/shared/session-context.ts`](../src/shared/session-context.ts): vendor
+documentation or vendor source is `official`; WorkBuddy, Doubao, and DeepSeek
+Harness file mappings are `observed` locally; TRAE's injection timing is
+`inferred` from its documented scope. Only the always set is counted as session
+context. Every memory shows an approximate word count (CJK characters plus Latin
+word sequences), counted for the whole note, so the figure can exceed what an
+agent actually injects under its own cap. Pulse totals the same figures across
+installed agents.
 
 ## Shared Memory Protocol
 

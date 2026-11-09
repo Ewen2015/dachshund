@@ -25,7 +25,7 @@ import {
   normalizeMemoryStatus
 } from '../../shared/memory-taxonomy'
 import { deriveSummary, summaryOf } from '../../shared/memory-summary'
-import { sourceLoadsIntoSession } from '../../shared/session-context'
+import { sourceContextLoad } from '../../shared/session-context'
 import { countWords } from '../../shared/text-stats'
 import { DB_PATH } from '../paths'
 
@@ -392,34 +392,55 @@ export class Db {
       .run(installed ? 1 : 0, configPath, id)
   }
 
-  private sessionContextStats(): Map<string, { notes: number; words: number }> {
-    const stats = new Map<string, { notes: number; words: number }>()
+  private sessionContextStats(): Map<
+    string,
+    { notes: number; words: number; conditionalNotes: number; onDemandNotes: number }
+  > {
+    type Stats = {
+      notes: number
+      words: number
+      conditionalNotes: number
+      onDemandNotes: number
+    }
+    const stats = new Map<string, Stats>()
     const rows = this.db
       .prepare(`
-        SELECT m.id, m.content, s.agent_id, s.path
+        SELECT m.id, m.content, m.tags, s.agent_id, s.path
         FROM sources s
         JOIN memories m ON m.id = s.memory_id
         WHERE m.archived = 0 AND (m.superseded_by IS NULL OR m.superseded_by = '')
       `)
       .all() as Row[]
-    const wordMemo = new Map<string, number>()
-    const seen = new Set<string>()
+    const priority = { always: 3, conditional: 2, 'on-demand': 1, none: 0 }
+    // A memory can have several sources. For per-agent counts, keep the
+    // strongest loading mode so an echo from an on-demand copy does not hide
+    // the fact that the agent auto-loads it.
+    const groups = new Map<
+      string,
+      { agentId: string; content: string; mode: keyof typeof priority }
+    >()
     for (const row of rows) {
       const agentId = str(row.agent_id)
-      const memoryId = str(row.id)
-      if (!sourceLoadsIntoSession(agentId, str(row.path))) continue
-      const key = `${agentId}|${memoryId}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      let words = wordMemo.get(memoryId)
-      if (words === undefined) {
-        words = countWords(str(row.content))
-        wordMemo.set(memoryId, words)
+      const load = sourceContextLoad(agentId, str(row.path), parseTags(row.tags))
+      const key = `${agentId}|${str(row.id)}`
+      const current = groups.get(key)
+      if (!current || priority[load.mode] > priority[current.mode]) {
+        groups.set(key, { agentId, content: str(row.content), mode: load.mode })
       }
-      const entry = stats.get(agentId) ?? { notes: 0, words: 0 }
-      entry.notes += 1
-      entry.words += words
-      stats.set(agentId, entry)
+    }
+    for (const group of groups.values()) {
+      const entry =
+        stats.get(group.agentId) ??
+        { notes: 0, words: 0, conditionalNotes: 0, onDemandNotes: 0 }
+      if (group.mode === 'always') {
+        entry.notes += 1
+        entry.words += countWords(group.content)
+      } else if (group.mode === 'conditional') {
+        entry.conditionalNotes += 1
+      } else if (group.mode === 'on-demand') {
+        entry.onDemandNotes += 1
+      }
+      stats.set(group.agentId, entry)
     }
     return stats
   }
@@ -458,6 +479,8 @@ export class Db {
         sourceCount: count?.sources ?? 0,
         sessionNotes: session?.notes ?? 0,
         sessionWords: session?.words ?? 0,
+        conditionalNotes: session?.conditionalNotes ?? 0,
+        onDemandNotes: session?.onDemandNotes ?? 0,
         shared: bool(row.shared),
         mcpInstalled: bool(row.mcp_installed),
         mcpConfigPath: str(row.mcp_config_path) || null,
@@ -1109,11 +1132,19 @@ export class Db {
       const sources = sourceMap.get(id) ?? []
       const content = str(row.content)
       const summary = summaryOf(content, str(row.summary))
+      const tags = parseTags(row.tags)
+      const contextLoads = sources
+        .filter((source) => !source.path.startsWith('mcp://'))
+        .map((source) => ({
+          agentId: source.agentId,
+          path: source.path,
+          ...sourceContextLoad(source.agentId, source.path, tags)
+        }))
       const injectedBy = [
         ...new Set(
-          sources
-            .filter((source) => sourceLoadsIntoSession(source.agentId, source.path))
-            .map((source) => source.agentId)
+          contextLoads
+            .filter((load) => load.mode === 'always')
+            .map((load) => load.agentId)
         )
       ]
       return {
@@ -1126,7 +1157,7 @@ export class Db {
         authority: normalizeMemoryAuthority(str(row.authority)),
         status: normalizeMemoryStatus(str(row.status), str(row.kind)),
         project: str(row.project) || null,
-        tags: parseTags(row.tags),
+        tags,
         createdAt: num(row.created_at),
         updatedAt: num(row.updated_at),
         archived: bool(row.archived),
@@ -1137,6 +1168,7 @@ export class Db {
         echoCount: new Set(sources.map((s) => s.agentId)).size,
         wordCount: countWords(content),
         injectedBy,
+        contextLoads,
         score: withScore && row.score !== undefined ? num(row.score) : undefined
       }
     })

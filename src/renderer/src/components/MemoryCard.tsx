@@ -8,6 +8,7 @@ import {
 } from '../../../shared/memory-taxonomy'
 import { accentFor, kindLabel, relativeTime, uniqueSources } from '../lib/format'
 import {
+  CONTEXT_LOAD_LABELS,
   SESSION_CONTEXT_LABEL,
   sessionContextExplanation
 } from '../../../shared/session-context'
@@ -30,6 +31,10 @@ export function MemoryCard({
   const injectedNames = memory.injectedBy.map(
     (agentId) => sources.find((source) => source.agentId === agentId)?.agentName ?? agentId
   )
+  const conditionalLoad =
+    injectedNames.length === 0
+      ? memory.contextLoads.find((load) => load.mode === 'conditional')
+      : undefined
   return (
     <article
       className={`memory-card ${selected ? 'selected' : ''}`}
@@ -79,6 +84,11 @@ export function MemoryCard({
             {injectedNames.length > 0 && (
               <span className="tag session-tag" title={sessionContextExplanation(injectedNames)}>
                 {SESSION_CONTEXT_LABEL}
+              </span>
+            )}
+            {conditionalLoad && (
+              <span className="tag session-tag is-conditional" title={conditionalLoad.note}>
+                {CONTEXT_LOAD_LABELS.conditional}
               </span>
             )}
             <span className="tag word-tag" title="Approximate reading size">

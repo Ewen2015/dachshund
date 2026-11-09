@@ -15,8 +15,14 @@ import {
   categoryForKind,
   kindLabel,
   memoryCategoryCounts,
+  type AgentMemoryMapping,
   type MemoryCategoryId
 } from '../../../shared/memory-taxonomy'
+import {
+  CONTEXT_LOAD_BASIS_LABELS,
+  MAPPING_LOAD_LABELS,
+  type MappingLoadMode
+} from '../../../shared/session-context'
 import {
   MEMORY_EVIDENCE_DESCRIPTIONS,
   MEMORY_EVIDENCE_LABELS,
@@ -39,6 +45,46 @@ function EvidencePill({ evidence }: { evidence: MemoryEvidence }) {
     >
       {MEMORY_EVIDENCE_LABELS[evidence]}
     </span>
+  )
+}
+
+function LoadBadge({ mode }: { mode: MappingLoadMode }) {
+  return <span className={`load-badge is-${mode}`}>{MAPPING_LOAD_LABELS[mode]}</span>
+}
+
+const LOAD_ORDER: MappingLoadMode[] = ['always', 'conditional', 'mixed', 'on-demand', 'none']
+
+function ContextLoadingList({ mappings }: { mappings: AgentMemoryMapping[] }) {
+  const groups = LOAD_ORDER.map((mode) => ({
+    mode,
+    items: mappings.filter((mapping) => (mapping.load ?? 'on-demand') === mode)
+  })).filter((group) => group.items.length > 0)
+  if (!groups.length) return null
+  return (
+    <div className="context-loading">
+      <div className="context-loading-head">
+        <span className="memory-lifecycle-label">Context</span>
+        <span className="context-loading-title">Default vs on demand</span>
+      </div>
+      {groups.map((group) => (
+        <div className="context-load-row" key={group.mode}>
+          <LoadBadge mode={group.mode} />
+          <div className="context-load-items">
+            {group.items.map((item) => (
+              <div className="context-load-item" key={item.native}>
+                <span className="context-load-native">{item.native}</span>
+                <span className="context-load-basis">
+                  {CONTEXT_LOAD_BASIS_LABELS[item.loadBasis ?? 'inferred']}
+                </span>
+                <span className="context-load-note">
+                  {item.loadNote ?? item.description}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -125,15 +171,33 @@ export function AgentMemoryView({
       </div>
 
       <p className="agent-session-context">
-        <span className="meta-key">New session</span>
+        <span className="meta-key">Context</span>
         {agent.sessionNotes > 0 ? (
           <>
-            <strong>{agent.sessionNotes}</strong> imported{' '}
+            <strong>{agent.sessionNotes}</strong>{' '}
             {agent.sessionNotes === 1 ? 'note' : 'notes'} ·{' '}
-            <strong>{formatWordCount(agent.sessionWords)}</strong> loaded automatically
+            <strong>{formatWordCount(agent.sessionWords)}</strong> always in context
+            <span
+              className="session-context-hint"
+              title="Word count covers the whole note; each agent's own size cap still applies."
+            >
+              note size
+            </span>
           </>
         ) : (
-          'No imported note is loaded automatically; this agent reads memory on demand.'
+          'No imported note loads every session'
+        )}
+        {agent.conditionalNotes > 0 && (
+          <>
+            <span className="session-context-sep">·</span>
+            <strong>{agent.conditionalNotes}</strong> conditional
+          </>
+        )}
+        {agent.onDemandNotes > 0 && (
+          <>
+            <span className="session-context-sep">·</span>
+            <strong>{agent.onDemandNotes}</strong> on demand
+          </>
         )}
       </p>
 
@@ -262,6 +326,7 @@ export function AgentMemoryView({
                         <span className="memory-lifecycle-text">{mechanism.recalls}</span>
                       </div>
                     </div>
+                    <ContextLoadingList mappings={model.mappings} />
                     <ul className="mechanism-notes">
                       {mechanism.notes.map((note) => (
                         <li key={note}>{note}</li>
@@ -340,6 +405,17 @@ export function AgentMemoryView({
                         {!mapping.imported && <span className="mapping-state">Not imported</span>}
                       </div>
                       <span className="mapping-description">{mapping.description}</span>
+                      {mapping.load && (
+                        <div className="mapping-load">
+                          <LoadBadge mode={mapping.load} />
+                          <span className="mapping-load-basis">
+                            {CONTEXT_LOAD_BASIS_LABELS[mapping.loadBasis ?? 'inferred']}
+                          </span>
+                          {mapping.loadNote && (
+                            <span className="mapping-load-note">{mapping.loadNote}</span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

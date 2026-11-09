@@ -1,4 +1,8 @@
 import type { MemoryAuthority, MemoryScope, MemoryStatus } from './types'
+import type {
+  ContextLoadBasis,
+  MappingLoadMode
+} from './session-context'
 
 export type MemoryCategoryId =
   | 'identity'
@@ -22,6 +26,36 @@ export interface AgentMemoryMapping {
   category: MemoryCategoryId
   kinds: string[]
   imported: boolean
+  /**
+   * How the agent loads this source when a new session starts. `mixed` means
+   * one native concept covers more than one mode, such as a rule whose mode is
+   * set by its frontmatter.
+   */
+  load?: MappingLoadMode
+  loadNote?: string
+  loadBasis?: ContextLoadBasis
+}
+
+type LoadInfo = Pick<AgentMemoryMapping, 'load' | 'loadNote' | 'loadBasis'>
+
+function loadAlways(basis: ContextLoadBasis, note: string): LoadInfo {
+  return { load: 'always', loadBasis: basis, loadNote: note }
+}
+
+function loadConditional(basis: ContextLoadBasis, note: string): LoadInfo {
+  return { load: 'conditional', loadBasis: basis, loadNote: note }
+}
+
+function loadOnDemand(basis: ContextLoadBasis, note: string): LoadInfo {
+  return { load: 'on-demand', loadBasis: basis, loadNote: note }
+}
+
+function loadNone(basis: ContextLoadBasis, note: string): LoadInfo {
+  return { load: 'none', loadBasis: basis, loadNote: note }
+}
+
+function loadVaries(basis: ContextLoadBasis, note: string): LoadInfo {
+  return { load: 'mixed', loadBasis: basis, loadNote: note }
 }
 
 export interface AgentMemoryModel {
@@ -341,16 +375,16 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'Claude Code injects the first 200 lines or 25 KB of a MEMORY.md index into every session and keeps typed topic notes on disk for on-demand reading; session transcripts remain the ground truth that offline consolidation (dreaming) checks those notes against. Claude Desktop keeps the same index-and-topic layout for account, agent, and Space topics. Account Chat and cloud project memory stay server-side and reach dachshund over MCP.',
     path: '~/.claude/projects/<repo>/memory/MEMORY.md + topics + CLAUDE.md · Claude-3p/.../memory/MEMORY.md',
     mappings: [
-      { native: 'MEMORY.md index', description: 'Injected top layer: first 200 lines or 25 KB, linking to notes read on demand', category: 'knowledge', kinds: ['reference'], imported: true },
-      { native: 'user', description: 'Role, expertise, and stable user context in a Claude Code note or Desktop topic', category: 'identity', kinds: ['profile'], imported: true },
-      { native: 'feedback', description: 'Explicit corrections become rules or preferences', category: 'guidance', kinds: ['preference', 'rule'], imported: true },
-      { native: 'feedback outcome', description: 'A failed approach, correction, or trap becomes an insight', category: 'knowledge', kinds: ['insight'], imported: true },
-      { native: 'project', description: 'Goals, constraints, and decisions under repository or Space scope', category: 'current', kinds: ['goal', 'constraint', 'decision'], imported: true },
-      { native: 'reference', description: 'Where external context lives', category: 'knowledge', kinds: ['reference'], imported: true },
-      { native: 'CLAUDE.md / rules', description: 'Written global and project instructions from Claude Code', category: 'guidance', kinds: ['rule'], imported: true },
-      { native: 'local Desktop topic', description: 'Untyped account, agent, or Space topic resolved into a durable kind', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true },
-      { native: 'session transcript', description: 'Ground truth for offline consolidation (dreaming); read or searched instead of imported as a note', category: 'evidence', kinds: ['session_summary'], imported: false },
-      { native: 'server-side Chat memory', description: 'Ordinary Chat and cloud project memory stored on the account', category: 'knowledge', kinds: ['fact'], imported: false }
+      { native: 'MEMORY.md index', description: 'Injected top layer: first 200 lines or 25 KB, linking to notes read on demand', category: 'knowledge', kinds: ['reference'], imported: true, ...loadAlways('official', 'Injected at session start; the first 200 lines or 25 KB.') },
+      { native: 'user', description: 'Role, expertise, and stable user context in a Claude Code note or Desktop topic', category: 'identity', kinds: ['profile'], imported: true, ...loadOnDemand('official', 'Topic note; read through tools when needed.') },
+      { native: 'feedback', description: 'Explicit corrections become rules or preferences', category: 'guidance', kinds: ['preference', 'rule'], imported: true, ...loadOnDemand('official', 'Topic note; read through tools when needed.') },
+      { native: 'feedback outcome', description: 'A failed approach, correction, or trap becomes an insight', category: 'knowledge', kinds: ['insight'], imported: true, ...loadOnDemand('official', 'Topic note; read through tools when needed.') },
+      { native: 'project', description: 'Goals, constraints, and decisions under repository or Space scope', category: 'current', kinds: ['goal', 'constraint', 'decision'], imported: true, ...loadOnDemand('official', 'Topic note; read through tools when needed.') },
+      { native: 'reference', description: 'Where external context lives', category: 'knowledge', kinds: ['reference'], imported: true, ...loadOnDemand('official', 'Topic note; read through tools when needed.') },
+      { native: 'CLAUDE.md / rules', description: 'Written global and project instructions from Claude Code', category: 'guidance', kinds: ['rule'], imported: true, ...loadVaries('official', 'CLAUDE.md and rules without paths load every session; rules with paths load only when a matching file is opened.') },
+      { native: 'local Desktop topic', description: 'Untyped account, agent, or Space topic resolved into a durable kind', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true, ...loadOnDemand('official', 'Desktop index is injected; topics are read on demand.') },
+      { native: 'session transcript', description: 'Ground truth for offline consolidation (dreaming); read or searched instead of imported as a note', category: 'evidence', kinds: ['session_summary'], imported: false, ...loadNone('official', 'Not imported.') },
+      { native: 'server-side Chat memory', description: 'Ordinary Chat and cloud project memory stored on the account', category: 'knowledge', kinds: ['fact'], imported: false, ...loadNone('official', 'Not imported.') }
     ]
   },
   codex: {
@@ -359,11 +393,11 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'Codex keeps a bounded summary, a curated handbook, and a raw log, plus rollout rows. Each file is imported whole; cwd supplies project scope, and the summary is the part loaded into a new session.',
     path: '~/.codex/memories + rollouts',
     mappings: [
-      { native: 'memory_summary.md', description: 'The bounded summary Codex recalls into a later chat; imported whole and tagged In new session', category: 'knowledge', kinds: ['reference'], imported: true },
-      { native: 'MEMORY.md', description: 'Curated memory handbook; imported whole as task evidence', category: 'evidence', kinds: ['task_rollout'], imported: true },
-      { native: 'raw_memories.md', description: 'Raw memory log; imported whole as task evidence', category: 'evidence', kinds: ['task_rollout'], imported: true },
-      { native: 'stage1 rollout', description: 'One task evidence note per readable SQLite rollout row', category: 'evidence', kinds: ['task_rollout'], imported: true },
-      { native: 'task group / thread heading', description: 'Stays inside the whole file instead of becoming a separate note; cwd still supplies project scope', category: 'evidence', kinds: ['task_rollout'], imported: false }
+      { native: 'memory_summary.md', description: 'The bounded user profile Codex recalls into a later chat; imported whole and tagged In new session', category: 'identity', kinds: ['profile'], imported: true, ...loadAlways('official', "Injected into the system prompt; Codex's own size cap still applies.") },
+      { native: 'MEMORY.md', description: 'Curated memory handbook; imported whole as task evidence', category: 'evidence', kinds: ['task_rollout'], imported: true, ...loadOnDemand('official', 'Searchable registry; queried per task.') },
+      { native: 'raw_memories.md', description: 'Raw memory log; imported whole as task evidence', category: 'evidence', kinds: ['task_rollout'], imported: true, ...loadOnDemand('observed', 'Raw evidence; opened only when needed.') },
+      { native: 'stage1 rollout', description: 'One task evidence note per readable SQLite rollout row', category: 'evidence', kinds: ['task_rollout'], imported: true, ...loadOnDemand('observed', 'Rollout evidence; queried only when needed.') },
+      { native: 'task group / thread heading', description: 'Stays inside the whole file instead of becoming a separate note; cwd still supplies project scope', category: 'evidence', kinds: ['task_rollout'], imported: false, ...loadNone('official', 'Not a separate source.') }
     ]
   },
   cursor: {
@@ -372,10 +406,10 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'dachshund imports the local Cursor rules and agent definitions. Project AGENTS.md files and cloud automation memories are not scanned.',
     path: '~/.cursor/rules + ~/.cursor/agents',
     mappings: [
-      { native: 'rule', description: 'Local user or project rule', category: 'guidance', kinds: ['rule'], imported: true },
-      { native: 'agent definition', description: 'Markdown or MDC agent guidance', category: 'guidance', kinds: ['rule'], imported: true },
-      { native: 'AGENTS.md', description: 'Repository instruction outside the local Cursor home', category: 'guidance', kinds: ['rule'], imported: false },
-      { native: 'automation memory', description: 'Named MEMORIES.md entries owned by a cloud automation', category: 'knowledge', kinds: ['fact', 'reference'], imported: false }
+      { native: 'rule', description: 'Local user or project rule', category: 'guidance', kinds: ['rule'], imported: true, ...loadVaries('official', 'alwaysApply rules load in every chat; glob-scoped and described rules are conditional; manual rules are on demand.') },
+      { native: 'agent definition', description: 'Markdown or MDC agent guidance', category: 'guidance', kinds: ['rule'], imported: true, ...loadOnDemand('inferred', 'Agent definition; not auto-loaded.') },
+      { native: 'AGENTS.md', description: 'Repository instruction outside the local Cursor home', category: 'guidance', kinds: ['rule'], imported: false, ...loadConditional('official', 'Applies while working in that directory; not imported.') },
+      { native: 'automation memory', description: 'Named MEMORIES.md entries owned by a cloud automation', category: 'knowledge', kinds: ['fact', 'reference'], imported: false, ...loadNone('official', 'Not imported.') }
     ]
   },
   'deepseek-harness': {
@@ -384,12 +418,12 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'DeepSeek Harness keeps append-only session evidence. dachshund derives durable cues from human user events, imports compaction summaries as history, and reads the user-global AGENTS.md instructions. Raw sessions and tool output stay evidence; the MCP connector shares dachshund’s library.',
     path: '~/.dsh/sessions + AGENTS.md + cordis.patch.yml',
     mappings: [
-      { native: 'session event', description: 'Append-only task history used only as scan input', category: 'evidence', kinds: ['session_summary'], imported: false },
-      { native: 'compaction summary', description: 'Model-generated summary of a shadowed context range', category: 'evidence', kinds: ['compaction'], imported: true },
-      { native: 'user-global AGENTS.md', description: 'Instructions loaded from ~/.dsh/AGENTS.md', category: 'guidance', kinds: ['rule'], imported: true },
-      { native: 'MCP shared memory', description: 'dachshund tools expose the same shared library to DeepSeek Harness', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: false },
-      { native: 'durable preference', description: 'Explicit remember, always, or preference cue', category: 'guidance', kinds: ['preference'], imported: true },
-      { native: 'durable correction', description: 'Explicit correction becomes a rule, preference, or insight', category: 'guidance', kinds: ['rule', 'preference'], imported: true }
+      { native: 'session event', description: 'Append-only task history used only as scan input', category: 'evidence', kinds: ['session_summary'], imported: false, ...loadNone('observed', 'Scan input only; not new-session memory.') },
+      { native: 'compaction summary', description: 'Model-generated summary of a shadowed context range', category: 'evidence', kinds: ['compaction'], imported: true, ...loadOnDemand('observed', 'Stands in for older context inside the same session.') },
+      { native: 'user-global AGENTS.md', description: 'Instructions loaded from ~/.dsh/AGENTS.md', category: 'guidance', kinds: ['rule'], imported: true, ...loadAlways('observed', 'Read as the instruction layer; no public vendor memory docs exist.') },
+      { native: 'MCP shared memory', description: 'dachshund tools expose the same shared library to DeepSeek Harness', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: false, ...loadOnDemand('official', 'Read through dachshund MCP tools.') },
+      { native: 'durable preference', description: 'Explicit remember, always, or preference cue', category: 'guidance', kinds: ['preference'], imported: true, ...loadNone('observed', 'Derived from session events; not loaded automatically.') },
+      { native: 'durable correction', description: 'Explicit correction becomes a rule, preference, or insight', category: 'guidance', kinds: ['rule', 'preference'], imported: true, ...loadNone('observed', 'Derived from session events; not loaded automatically.') }
     ]
   },
   doubao: {
@@ -398,9 +432,10 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'Doubao account memory is probabilistic and account-scoped, while Agent Mode workspace files may be imported locally. After MCP setup, Doubao can also search and write dachshund’s shared library.',
     path: '~/Library/Application Support/Doubao/Default/.doubao/agent_mode/workspace',
     mappings: [
-      { native: 'account memory', description: 'Probabilistic user-level recall', category: 'identity', kinds: ['profile'], imported: false },
-      { native: 'assistant memory', description: 'Context isolated per Doubao assistant', category: 'knowledge', kinds: ['fact'], imported: false },
-      { native: 'Agent Mode memory', description: 'Local workspace and session context resolved into a durable kind', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true }
+      { native: 'account memory', description: 'Probabilistic user-level recall', category: 'identity', kinds: ['profile'], imported: false, ...loadAlways('official', 'Combined into later chats; not imported.') },
+      { native: 'assistant memory', description: 'Context isolated per Doubao assistant', category: 'knowledge', kinds: ['fact'], imported: false, ...loadAlways('official', 'Loaded into that assistant only; not imported.') },
+      { native: 'Agent Mode workspace MEMORY.md', description: 'Local workspace memory resolved into a durable kind', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true, ...loadAlways('observed', 'Observed local workspace file; not a documented format.') },
+      { native: 'Agent Mode session memory', description: 'Per-session local memory resolved into a durable kind', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true, ...loadOnDemand('observed', 'Stays inside that session; not carried into a new one.') }
     ]
   },
   'gemini-cli': {
@@ -409,9 +444,10 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'Gemini CLI separates layered GEMINI.md context from facts explicitly appended by save_memory.',
     path: '~/.gemini/GEMINI.md + workspace GEMINI.md',
     mappings: [
-      { native: 'GEMINI.md', description: 'Global, workspace, and path instructions', category: 'guidance', kinds: ['rule'], imported: true },
-      { native: 'added memory', description: 'Facts appended by save_memory', category: 'knowledge', kinds: ['fact'], imported: true },
-      { native: 'session', description: 'Command and conversation history', category: 'evidence', kinds: ['session_summary'], imported: false }
+      { native: 'global / workspace GEMINI.md', description: 'Global and workspace instructions loaded at launch', category: 'guidance', kinds: ['rule'], imported: true, ...loadAlways('official', 'Global and workspace files are combined into every session.') },
+      { native: 'nested GEMINI.md', description: 'Just-in-time context for a nested directory', category: 'guidance', kinds: ['rule'], imported: true, ...loadConditional('official', 'JIT file; loads when work reaches that directory.') },
+      { native: 'added memory', description: 'Facts appended by save_memory', category: 'knowledge', kinds: ['fact'], imported: true, ...loadAlways('official', 'Appended to GEMINI.md, which is loaded at launch.') },
+      { native: 'session', description: 'Command and conversation history', category: 'evidence', kinds: ['session_summary'], imported: false, ...loadNone('official', 'Not imported.') }
     ]
   },
   copilot: {
@@ -420,10 +456,10 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'Copilot does not expose a four-type durable memory model. dachshund imports local memory and instruction Markdown but does not import CLI sessions.',
     path: '~/.copilot/memories + ~/.copilot/instructions',
     mappings: [
-      { native: 'instructions', description: 'Local instruction Markdown', category: 'guidance', kinds: ['rule'], imported: true },
-      { native: 'local memory', description: 'Untyped local memory Markdown resolved into a durable kind', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true },
-      { native: 'AGENTS.md', description: 'Tool-native repository instruction', category: 'guidance', kinds: ['rule'], imported: false },
-      { native: 'CLI session', description: 'Local and account-synced conversation history', category: 'evidence', kinds: ['session_summary'], imported: false }
+      { native: 'instructions', description: 'Local instruction Markdown', category: 'guidance', kinds: ['rule'], imported: true, ...loadAlways('official', 'Personal instructions apply to every Copilot conversation.') },
+      { native: 'local memory', description: 'Untyped local memory Markdown resolved into a durable kind', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true, ...loadOnDemand('official', 'Only relevant memories are sent, after citation checks.') },
+      { native: 'AGENTS.md', description: 'Tool-native repository instruction', category: 'guidance', kinds: ['rule'], imported: false, ...loadConditional('official', 'Repository instructions apply when relevant; not imported.') },
+      { native: 'CLI session', description: 'Local and account-synced conversation history', category: 'evidence', kinds: ['session_summary'], imported: false, ...loadNone('official', 'Not imported.') }
     ]
   },
   hermes: {
@@ -432,9 +468,9 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'Hermes classifies by ownership first: USER.md describes the person, while MEMORY.md holds the agent’s own notes.',
     path: '~/.hermes/memories/USER.md + MEMORY.md',
     mappings: [
-      { native: 'USER.md', description: 'Profile and stable user context', category: 'identity', kinds: ['profile'], imported: true },
-      { native: 'MEMORY.md', description: 'Agent notes split by heading and resolved into durable kinds', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true },
-      { native: 'session history', description: 'Evidence not imported as durable memory', category: 'evidence', kinds: ['session_summary'], imported: false }
+      { native: 'USER.md', description: 'Profile and stable user context', category: 'identity', kinds: ['profile'], imported: true, ...loadAlways('official', 'Injected as a frozen snapshot at session start.') },
+      { native: 'MEMORY.md', description: 'Agent notes split by heading and resolved into durable kinds', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true, ...loadAlways('official', 'Injected as a frozen snapshot at session start.') },
+      { native: 'session history', description: 'Evidence not imported as durable memory', category: 'evidence', kinds: ['session_summary'], imported: false, ...loadNone('official', 'Not imported.') }
     ]
   },
   opencode: {
@@ -443,10 +479,10 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'OpenCode durable context is instruction-first. dachshund imports the global AGENTS.md and observed local memory Markdown, but not project instructions or sessions.',
     path: '~/.config/opencode/AGENTS.md + memory',
     mappings: [
-      { native: 'global AGENTS.md', description: 'Global OpenCode behavior', category: 'guidance', kinds: ['rule'], imported: true },
-      { native: 'memory Markdown', description: 'Untyped observed local memory files resolved into durable kinds', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true },
-      { native: 'project AGENTS.md', description: 'Repository-scoped instructions', category: 'guidance', kinds: ['rule'], imported: false },
-      { native: 'session', description: 'Local interaction history', category: 'evidence', kinds: ['session_summary'], imported: false }
+      { native: 'global AGENTS.md', description: 'Global OpenCode behavior', category: 'guidance', kinds: ['rule'], imported: true, ...loadAlways('official', 'Applies across all OpenCode sessions.') },
+      { native: 'memory Markdown', description: 'Untyped observed local memory files resolved into durable kinds', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: true, ...loadOnDemand('inferred', 'Observed memory file; not an instruction source.') },
+      { native: 'project AGENTS.md', description: 'Repository-scoped instructions', category: 'guidance', kinds: ['rule'], imported: false, ...loadConditional('official', 'Applies while working in that directory; not imported.') },
+      { native: 'session', description: 'Local interaction history', category: 'evidence', kinds: ['session_summary'], imported: false, ...loadNone('official', 'Not imported.') }
     ]
   },
   pi: {
@@ -455,11 +491,11 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'Pi records execution history. Compaction and branch summaries are episodes; only explicit durable cues become long-term memory.',
     path: '~/.pi/agent/sessions/*.jsonl',
     mappings: [
-      { native: 'session', description: 'A branch of work in one directory', category: 'evidence', kinds: ['session_summary'], imported: false },
-      { native: 'compaction', description: 'Compressed earlier context', category: 'evidence', kinds: ['compaction'], imported: true },
-      { native: 'branch summary', description: 'Work left behind when switching', category: 'evidence', kinds: ['session_summary'], imported: true },
-      { native: 'durable preference', description: 'Explicit remember, always, or preference cue', category: 'guidance', kinds: ['preference'], imported: true },
-      { native: 'durable correction', description: 'Explicit correction becomes a rule, preference, or insight', category: 'guidance', kinds: ['rule', 'preference'], imported: true }
+      { native: 'session', description: 'A branch of work in one directory', category: 'evidence', kinds: ['session_summary'], imported: false, ...loadNone('official', 'Not imported as memory.') },
+      { native: 'compaction', description: 'Compressed earlier context', category: 'evidence', kinds: ['compaction'], imported: true, ...loadOnDemand('official', 'Stands in for older context inside the same session.') },
+      { native: 'branch summary', description: 'Work left behind when switching', category: 'evidence', kinds: ['session_summary'], imported: true, ...loadOnDemand('official', 'Part of the active branch, not a new session.') },
+      { native: 'durable preference', description: 'Explicit remember, always, or preference cue', category: 'guidance', kinds: ['preference'], imported: true, ...loadNone('official', 'Derived from session entries; not loaded automatically.') },
+      { native: 'durable correction', description: 'Explicit correction becomes a rule, preference, or insight', category: 'guidance', kinds: ['rule', 'preference'], imported: true, ...loadNone('official', 'Derived from session entries; not loaded automatically.') }
     ]
   },
   trae: {
@@ -468,10 +504,10 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'TRAE combines Agent and IDE modes while keeping durable profile and project memory separate from chronological topic and session summaries.',
     path: '~/.trae-cn or ~/.trae / memory/user_profile.md + projects',
     mappings: [
-      { native: 'user_profile', description: 'Global identity and stable user context', category: 'identity', kinds: ['profile'], imported: true },
-      { native: 'project_memory', description: 'Goals, constraints, and decisions under project scope', category: 'current', kinds: ['goal', 'constraint', 'decision'], imported: true },
-      { native: 'topics.md', description: 'Topic summaries over time', category: 'evidence', kinds: ['session_summary'], imported: true },
-      { native: 'session_memory', description: 'One task’s outcome and actions', category: 'evidence', kinds: ['session_summary'], imported: true }
+      { native: 'user_profile', description: 'Global identity and stable user context', category: 'identity', kinds: ['profile'], imported: true, ...loadAlways('inferred', 'Official scope; injection at task start is inferred.') },
+      { native: 'project_memory', description: 'Goals, constraints, and decisions under project scope', category: 'current', kinds: ['goal', 'constraint', 'decision'], imported: true, ...loadAlways('inferred', 'Official scope; injection at task start is inferred.') },
+      { native: 'topics.md', description: 'Topic summaries over time', category: 'evidence', kinds: ['session_summary'], imported: true, ...loadOnDemand('official', 'Chronological evidence; not injected.') },
+      { native: 'session_memory', description: 'One task’s outcome and actions', category: 'evidence', kinds: ['session_summary'], imported: true, ...loadOnDemand('official', 'Chronological evidence; not injected.') }
     ]
   },
   workbuddy: {
@@ -480,13 +516,13 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'WorkBuddy chooses a native kind before dachshund files the entry into a broader memory category. Dated workspace logs remain source evidence while the workspace name becomes their scope.',
     path: '~/.workbuddy/IDENTITY.md + USER.md + memory',
     mappings: [
-      { native: 'user', description: 'Stable identity and user context', category: 'identity', kinds: ['profile'], imported: true },
-      { native: 'feedback', description: 'Corrections become preferences or rules', category: 'guidance', kinds: ['preference', 'rule'], imported: true },
-      { native: 'feedback outcome', description: 'A failed approach or reusable conclusion becomes an insight', category: 'knowledge', kinds: ['insight'], imported: true },
-      { native: 'project', description: 'Goals, constraints, and decisions under workspace scope', category: 'current', kinds: ['goal', 'constraint', 'decision'], imported: true },
-      { native: 'reference', description: 'Where to find external context', category: 'knowledge', kinds: ['reference'], imported: true },
-      { native: 'YYYY-MM-DD workspace log', description: 'Dated workspace evidence with a session scope', category: 'evidence', kinds: ['workspace_log'], imported: true },
-      { native: 'assistant identity', description: 'How the assistant presents itself', category: 'guidance', kinds: ['rule'], imported: true }
+      { native: 'user', description: 'Stable identity and user context', category: 'identity', kinds: ['profile'], imported: true, ...loadAlways('observed', 'WorkBuddy documents summary injection; this local file is observed.') },
+      { native: 'feedback', description: 'Corrections become preferences or rules', category: 'guidance', kinds: ['preference', 'rule'], imported: true, ...loadAlways('observed', 'WorkBuddy documents summary injection; this local file is observed.') },
+      { native: 'feedback outcome', description: 'A failed approach or reusable conclusion becomes an insight', category: 'knowledge', kinds: ['insight'], imported: true, ...loadAlways('observed', 'WorkBuddy documents summary injection; this local file is observed.') },
+      { native: 'project', description: 'Goals, constraints, and decisions under workspace scope', category: 'current', kinds: ['goal', 'constraint', 'decision'], imported: true, ...loadAlways('observed', 'WorkBuddy documents summary injection; this local file is observed.') },
+      { native: 'reference', description: 'Where to find external context', category: 'knowledge', kinds: ['reference'], imported: true, ...loadAlways('observed', 'WorkBuddy documents summary injection; this local file is observed.') },
+      { native: 'YYYY-MM-DD workspace log', description: 'Dated workspace evidence with a session scope', category: 'evidence', kinds: ['workspace_log'], imported: true, ...loadOnDemand('observed', 'Dated evidence; stays out of the injected summary.') },
+      { native: 'assistant identity', description: 'How the assistant presents itself', category: 'guidance', kinds: ['rule'], imported: true, ...loadAlways('observed', 'Observed identity file; injection inferred from the prompt layout.') }
     ]
   },
   zcode: {
@@ -495,13 +531,13 @@ export const AGENT_MEMORY_MODELS: Record<string, AgentMemoryModel> = {
       'ZCode writes project-scoped Markdown memory with four native kinds. dachshund also scans the local session database for explicit durable cues.',
     path: '~/.zcode/cli/memories/projects/<project>/memory + db.sqlite',
     mappings: [
-      { native: 'user', description: 'Stable user context', category: 'identity', kinds: ['profile'], imported: true },
-      { native: 'feedback', description: 'Corrections become preferences or rules', category: 'guidance', kinds: ['preference', 'rule'], imported: true },
-      { native: 'feedback outcome', description: 'A failed approach or reusable conclusion becomes an insight', category: 'knowledge', kinds: ['insight'], imported: true },
-      { native: 'project', description: 'Goals, constraints, and decisions under project scope', category: 'current', kinds: ['goal', 'constraint', 'decision'], imported: true },
-      { native: 'reference', description: 'External context locations', category: 'knowledge', kinds: ['reference'], imported: true },
-      { native: 'durable preference', description: 'Explicit preference found in session text', category: 'guidance', kinds: ['preference'], imported: true },
-      { native: 'durable correction', description: 'Explicit correction becomes a rule, preference, or insight', category: 'guidance', kinds: ['rule', 'preference'], imported: true }
+      { native: 'user', description: 'Stable user context', category: 'identity', kinds: ['profile'], imported: true, ...loadOnDemand('official', 'Fact file; ZCode injects only its MEMORY.md index, which dachshund does not import.') },
+      { native: 'feedback', description: 'Corrections become preferences or rules', category: 'guidance', kinds: ['preference', 'rule'], imported: true, ...loadOnDemand('official', 'Fact file; ZCode injects only its MEMORY.md index, which dachshund does not import.') },
+      { native: 'feedback outcome', description: 'A failed approach or reusable conclusion becomes an insight', category: 'knowledge', kinds: ['insight'], imported: true, ...loadOnDemand('official', 'Fact file; ZCode injects only its MEMORY.md index, which dachshund does not import.') },
+      { native: 'project', description: 'Goals, constraints, and decisions under project scope', category: 'current', kinds: ['goal', 'constraint', 'decision'], imported: true, ...loadOnDemand('official', 'Fact file; ZCode injects only its MEMORY.md index, which dachshund does not import.') },
+      { native: 'reference', description: 'External context locations', category: 'knowledge', kinds: ['reference'], imported: true, ...loadOnDemand('official', 'Fact file; ZCode injects only its MEMORY.md index, which dachshund does not import.') },
+      { native: 'durable preference', description: 'Explicit preference found in session text', category: 'guidance', kinds: ['preference'], imported: true, ...loadOnDemand('observed', 'Recovered from the local database.') },
+      { native: 'durable correction', description: 'Explicit correction becomes a rule, preference, or insight', category: 'guidance', kinds: ['rule', 'preference'], imported: true, ...loadOnDemand('observed', 'Recovered from the local database.') }
     ]
   }
 }
@@ -513,7 +549,7 @@ export function agentMemoryModel(agentId: string): AgentMemoryModel {
       summary:
         'This agent exposes local memory files without a documented native taxonomy. dachshund classifies each imported entry by its kind.',
       path: 'Local memory files',
-      mappings: [{ native: 'memory', description: 'Recognized local context resolved into a durable kind', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: false }]
+      mappings: [{ native: 'memory', description: 'Recognized local context resolved into a durable kind', category: 'knowledge', kinds: ['fact', 'reference', 'insight'], imported: false, ...loadNone('inferred', 'No documented auto-loading path.') }]
     }
   )
 }

@@ -106,18 +106,22 @@ function toTime(value: unknown, fallback: number): number {
   return fallback
 }
 
+type MarkdownDefaults = {
+  title?: string
+  kind?: string
+  scope?: MemoryScope
+  authority?: MemoryAuthority
+  status?: MemoryStatus
+  project?: string | null
+  tags?: string[]
+  /** Derive extra tags from parsed frontmatter, e.g. a rule's loading mode. */
+  tagsFromData?: (data: Record<string, unknown>) => string[]
+}
+
 function parseMarkdownFile(
   file: string,
   agent: AgentDefinition,
-  defaults: {
-    title?: string
-    kind?: string
-    scope?: MemoryScope
-    authority?: MemoryAuthority
-    status?: MemoryStatus
-    project?: string | null
-    tags?: string[]
-  } = {}
+  defaults: MarkdownDefaults = {}
 ): ImportedMemory | null {
   const raw = readText(file)
   if (!raw) return null
@@ -128,15 +132,7 @@ function parseMarkdownRaw(
   file: string,
   agent: AgentDefinition,
   raw: string,
-  defaults: {
-    title?: string
-    kind?: string
-    scope?: MemoryScope
-    authority?: MemoryAuthority
-    status?: MemoryStatus
-    project?: string | null
-    tags?: string[]
-  } = {}
+  defaults: MarkdownDefaults = {}
 ): ImportedMemory | null {
   const parsed = matter(stripSharedMemoryInstructions(raw))
   const body = parsed.content.trim()
@@ -178,7 +174,13 @@ function parseMarkdownRaw(
     authority: normalizeMemoryAuthority(data.authority || defaults.authority),
     status: normalizeMemoryStatus(data.status || defaults.status, kind),
     project,
-    tags: [...new Set([...asTags(data.tags ?? meta.tags), ...(defaults.tags ?? [])])],
+    tags: [
+      ...new Set([
+        ...asTags(data.tags ?? meta.tags),
+        ...(defaults.tags ?? []),
+        ...(defaults.tagsFromData?.(data) ?? [])
+      ])
+    ],
     createdAt: toTime(data.created, created),
     updatedAt: toTime(data.updated, updated),
     agentId: agent.id,
@@ -334,7 +336,7 @@ function importDoubao(agent: AgentDefinition): ImportedMemory[] {
         scope: session ? 'session' : 'workspace',
         authority: 'agent_observed',
         project: session ? `Doubao session ${session.slice(-6)}` : null,
-        tags: ['doubao', 'agent-mode']
+        tags: ['doubao', 'agent-mode', session ? 'doubao-session' : 'doubao-workspace']
       })
     )
     .filter((item): item is ImportedMemory => Boolean(item))
@@ -610,7 +612,9 @@ function importClaudeCodeHome(agent: AgentDefinition, root: string): ImportedMem
     parseMarkdownFile(file, agent, {
       kind: 'rule',
       authority: 'user_explicit',
-      tags: ['claude-code', 'instructions']
+      tags: ['claude-code', 'instructions'],
+      tagsFromData: (data) =>
+        stringList(data.paths).length ? ['rule:path-scoped'] : []
     })
   )
   const globalMemories = walk(
@@ -819,8 +823,9 @@ function importCodexMarkdown(agent: AgentDefinition): ImportedMemory[] {
       title: 'Codex memory summary',
       content: summary.trim(),
       // One summary file covers identity, preferences, tips, and memory notes,
-      // so it is indexed as a reference rather than forced into one topic.
-      kind: 'reference',
+      // but it is what Codex recalls about the user, so the whole note is
+      // classified as a profile rather than a reference.
+      kind: 'profile',
       scope: 'user',
       authority: 'inferred',
       project: null,
@@ -892,14 +897,16 @@ function importCodexSqlite(agent: AgentDefinition): ImportedMemory[] {
 }
 
 function importGemini(agent: AgentDefinition): ImportedMemory[] {
+  const globalFile = path.join(agent.home, 'GEMINI.md')
   const files = [
-    path.join(agent.home, 'GEMINI.md'),
+    globalFile,
     ...walk(agent.home, (file) => path.basename(file) === 'GEMINI.md', 40)
   ]
   const out: ImportedMemory[] = []
   for (const file of [...new Set(files)]) {
     const raw = readText(file)
     if (!raw) continue
+    const loadTag = file === globalFile ? 'gemini-global' : 'gemini-nested'
     const marker = '## Gemini Added Memories'
     const markerIndex = raw.indexOf(marker)
     const added = markerIndex >= 0 ? raw.slice(markerIndex + marker.length).trim() : ''
@@ -908,7 +915,7 @@ function importGemini(agent: AgentDefinition): ImportedMemory[] {
       ? parseMarkdownRaw(file, agent, instructions, {
           kind: 'rule',
           authority: 'user_explicit',
-          tags: ['gemini', 'instructions']
+          tags: ['gemini', 'instructions', loadTag]
         })
       : null
     if (parsed) {
@@ -924,7 +931,7 @@ function importGemini(agent: AgentDefinition): ImportedMemory[] {
         scope: 'user',
         authority: 'agent_observed',
         project: null,
-        tags: ['gemini', 'added-memory'],
+        tags: ['gemini', 'added-memory', loadTag],
         createdAt: created,
         updatedAt: updated,
         agentId: agent.id,
@@ -937,16 +944,33 @@ function importGemini(agent: AgentDefinition): ImportedMemory[] {
   return out
 }
 
+function cursorRuleLoadTag(data: Record<string, unknown>): string[] {
+  if (data.alwaysApply === true || data.alwaysApply === 'true') {
+    return ['cursor:always-apply']
+  }
+  if (stringList(data.globs).length) return ['cursor:glob-scoped']
+  if (typeof data.description === 'string' && data.description.trim()) {
+    return ['cursor:intelligent']
+  }
+  return ['cursor:manual']
+}
+
 function importCursor(agent: AgentDefinition): ImportedMemory[] {
-  const roots = [path.join(agent.home, 'rules'), path.join(agent.home, 'agents')]
-  const files = roots.flatMap((root) =>
+  const scan = (root: string): string[] =>
     walk(root, (file) => file.endsWith('.mdc') || file.endsWith('.md'), 300)
+  const rules = scan(path.join(agent.home, 'rules')).map((file) =>
+    parseMarkdownFile(file, agent, {
+      kind: 'rule',
+      authority: 'user_explicit',
+      tagsFromData: cursorRuleLoadTag
+    })
   )
-  return files
-    .map((file) =>
-      parseMarkdownFile(file, agent, { kind: 'rule', authority: 'user_explicit' })
-    )
-    .filter((item): item is ImportedMemory => Boolean(item))
+  const agents = scan(path.join(agent.home, 'agents')).map((file) =>
+    parseMarkdownFile(file, agent, { kind: 'rule', authority: 'user_explicit' })
+  )
+  return [...rules, ...agents].filter(
+    (item): item is ImportedMemory => Boolean(item)
+  )
 }
 
 function importCopilot(agent: AgentDefinition): ImportedMemory[] {

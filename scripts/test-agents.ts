@@ -213,6 +213,17 @@ function testClaudeTaxonomy(): void {
     path.join(home, 'rules', 'release.md'),
     'Release notes must stay in the local documentation directory and mirror the shipped version.'
   )
+  write(
+    path.join(home, 'rules', 'api.md'),
+    [
+      '---',
+      'paths:',
+      '  - src/api/**',
+      '---',
+      '',
+      'API changes need a contract test before the change lands.'
+    ].join('\n')
+  )
   write(path.join(home, 'memory', 'MEMORY.md'), '# Memory Index\n')
   write(
     path.join(home, 'memory', 'environment.md'),
@@ -230,7 +241,19 @@ function testClaudeTaxonomy(): void {
   )
 
   const memories = importAgentMemories(agent)
-  assert.equal(memories.length, 5)
+  assert.equal(memories.length, 6)
+  assert.ok(
+    memories.some(
+      (memory) =>
+        memory.sourcePath.endsWith('api.md') && memory.tags.includes('rule:path-scoped')
+    )
+  )
+  assert.ok(
+    memories.some(
+      (memory) =>
+        memory.sourcePath.endsWith('release.md') && !memory.tags.includes('rule:path-scoped')
+    )
+  )
   assert.ok(
     memories.some(
       (memory) =>
@@ -243,7 +266,7 @@ function testClaudeTaxonomy(): void {
     memories.filter(
       (memory) => memory.kind === 'rule' && categoryForKind(memory.kind) === 'guidance'
     ).length,
-    2
+    3
   )
   assert.ok(
     memories.some(
@@ -603,6 +626,7 @@ function testCodexMarkdownScope(): void {
   )
   assert.ok(summary)
   assert.equal(summary.title, 'Codex memory summary')
+  assert.equal(summary.kind, 'profile')
   assert.ok(summary.content.includes('## Identity'))
   assert.ok(summary.content.includes('## Current work'))
   assert.equal(memories.filter((memory) => memory.tags.includes('reusable-knowledge')).length, 0)
@@ -1248,7 +1272,14 @@ function testInstructionsAndObservedMemory(): void {
   const cursor = definition('cursor', 'Cursor', cursorHome, path.join(cursorHome, 'mcp.json'))
   write(
     path.join(cursorHome, 'rules', 'release.mdc'),
-    'Always run the local verification command before proposing a release.'
+    [
+      '---',
+      'description: Release verification',
+      'alwaysApply: true',
+      '---',
+      '',
+      'Always run the local verification command before proposing a release.'
+    ].join('\n')
   )
   write(
     path.join(cursorHome, 'agents', 'reviewer.md'),
@@ -1257,6 +1288,16 @@ function testInstructionsAndObservedMemory(): void {
   const cursorMemories = importAgentMemories(cursor)
   assert.equal(cursorMemories.length, 2)
   assert.ok(cursorMemories.every((memory) => memory.kind === 'rule'))
+  assert.ok(
+    cursorMemories
+      .find((memory) => memory.sourcePath.endsWith('release.mdc'))
+      ?.tags.includes('cursor:always-apply')
+  )
+  const reviewer = cursorMemories.find((memory) =>
+    memory.sourcePath.endsWith('reviewer.md')
+  )
+  assert.ok(reviewer)
+  assert.ok(!reviewer.tags.some((tag) => tag.startsWith('cursor:')))
 
   const copilotHome = path.join(root, 'copilot')
   const copilot = definition('copilot', 'GitHub Copilot', copilotHome, path.join(copilotHome, 'mcp.json'))

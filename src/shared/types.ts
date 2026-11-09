@@ -1,3 +1,5 @@
+import type { ContextLoadBasis, ContextLoadMode } from './session-context'
+
 export type AgentKind = 'cli' | 'editor' | 'desktop'
 export type McpMode = 'config' | 'manual' | null
 export type MemoryScope = 'user' | 'project' | 'workspace' | 'path' | 'session'
@@ -21,6 +23,8 @@ export interface AgentSummary {
   sourceCount: number
   sessionNotes: number
   sessionWords: number
+  conditionalNotes: number
+  onDemandNotes: number
   shared: boolean
   mcpInstalled: boolean
   mcpConfigPath: string | null
@@ -35,6 +39,14 @@ export interface MemorySource {
   path: string
   ref?: string
   importedAt: number
+}
+
+export interface MemoryContextLoad {
+  agentId: string
+  path: string
+  mode: ContextLoadMode
+  basis: ContextLoadBasis
+  note: string
 }
 
 export interface MemorySummary {
@@ -58,6 +70,7 @@ export interface MemorySummary {
   echoCount: number
   wordCount: number
   injectedBy: string[]
+  contextLoads: MemoryContextLoad[]
   score?: number
 }
 

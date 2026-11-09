@@ -26,7 +26,7 @@ current local adapter. `-` means no mapping is needed for that row.
 
 | Agent | Identity | Guidance | Knowledge | Current work | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| **Codex** | No typed profile; identity text stays inside the whole `memory_summary.md` note | No split; guidance text stays inside its file | `memory_summary.md` as one `reference` note | No split; task-group text stays inside the whole `MEMORY.md` note, and `cwd:` is scope only | `MEMORY.md` and `raw_memories.md` as whole `task_rollout` notes; one note per SQLite rollout |
+| **Codex** | `memory_summary.md` as one `profile` note | No split; guidance text stays inside its file | No split; knowledge stays inside the whole `MEMORY.md` note | No split; task-group text stays inside the whole `MEMORY.md` note, and `cwd:` is scope only | `MEMORY.md` and `raw_memories.md` as whole `task_rollout` notes; one note per SQLite rollout |
 | **Claude** | Typed `user` topics | Typed `feedback` -> preference/rule; `CLAUDE.md` and rules -> rule | Typed `reference`; `MEMORY.md` index -> reference; feedback outcome -> insight; untyped memory by content | Typed `project` | Session transcripts: not imported; ground truth for checking notes |
 | **WorkBuddy** | `USER.md`, typed `user` | Typed `feedback`; `IDENTITY.md` -> rule | Typed `reference`; feedback outcome -> insight; untyped workspace Markdown by content | Typed `project` | Dated workspace logs |
 | **TRAE** | `user_profile.md` | Rules: not imported | Project memory resolved by content | `project_memory.md` | `topics.md`, `session_memory_*.jsonl` |
@@ -43,40 +43,47 @@ current local adapter. `-` means no mapping is needed for that row.
 ## Session context
 
 Category answers where a note belongs; it does not say whether the agent reads
-it by itself. dachshund derives a second, path-based label for that: a memory is
-tagged **In new session** when its source file is loaded automatically at
-session start. The label comes from the source path, so existing libraries keep
-it without a rescan.
+it by itself. dachshund derives a second, source-based label for that with four
+states: **always** (loaded without asking), **conditional** (loaded when a
+documented condition matches), **on demand** (read through a tool, search, or
+explicit request), and **not loaded** (evidence that is not reachable as memory).
+Only the always set is tagged **In new session**.
 
-| Agent | Sources counted as session context |
-| --- | --- |
-| Claude | `CLAUDE.md` and `MEMORY.md` indexes, within Claude's own caps |
-| Codex | `memory_summary.md`; `MEMORY.md` and `raw_memories.md` stay on demand |
-| Gemini CLI | `GEMINI.md` |
-| Cursor | files under `rules/` |
-| GitHub Copilot | `instructions/` and `memories/` |
-| OpenCode | global `AGENTS.md` |
-| WorkBuddy | `IDENTITY.md`, `USER.md`, and `memory/` |
-| Doubao | Agent Mode workspace `MEMORY.md`, not per-session notes |
-| TRAE | `user_profile.md` and `project_memory.md` |
-| Hermes | `MEMORY.md` and `USER.md` |
-| DeepSeek Harness | `AGENTS.md` |
-| Pi, ZCode | None; imported notes are read on demand |
+| Agent | Always in context | Conditional | On demand |
+| --- | --- | --- | --- |
+| Claude | `CLAUDE.md`, `MEMORY.md` index (first 200 lines or 25 KB) | `.claude/rules/` files with `paths` | memory topic notes |
+| Codex | `memory_summary.md` | - | `MEMORY.md`, `raw_memories.md` |
+| Gemini CLI | global/workspace `GEMINI.md` | nested JIT `GEMINI.md` | - |
+| Cursor | `alwaysApply: true` rules | rules with `globs` or a description | manual rules, agent definitions |
+| GitHub Copilot | personal `instructions/` | - | `memories/` after relevance and citation checks |
+| OpenCode | global `AGENTS.md` | - | observed memory Markdown |
+| WorkBuddy | `IDENTITY.md`, `USER.md`, user memory (observed) | - | workspace logs |
+| Doubao | Agent Mode workspace `MEMORY.md` (observed) | - | per-session notes |
+| TRAE | `user_profile.md`, `project_memory.md` (inferred) | - | topics, session JSONL |
+| Hermes | `MEMORY.md`, `USER.md` | - | - |
+| DeepSeek Harness | `AGENTS.md` (observed) | - | session and compaction evidence |
+| Pi, ZCode | None imported | - | Pi compaction evidence; ZCode fact files, with its injected index not imported |
+
+Each rule carries a basis in [`src/shared/session-context.ts`](../src/shared/session-context.ts):
+`official` when vendor docs or vendor source define the behavior, `observed`
+when the file mapping comes from local files, and `inferred` when loading is
+reasoned from documented scope. Cursor and Claude use frontmatter to narrow a
+file to `always` or `conditional`. WorkBuddy, Doubao, and DeepSeek Harness are
+observed; TRAE is inferred.
 
 Every memory also carries an approximate word count (CJK characters plus Latin
 word sequences), and each agent page totals the notes and words it loads at
-session start. Pulse sums those figures across installed agents, so the size of
-the injected context is visible without opening each agent.
-
-The source rules live in [`src/shared/session-context.ts`](../src/shared/session-context.ts)
-and the counter in [`src/shared/text-stats.ts`](../src/shared/text-stats.ts).
+session start. The count covers the whole note, so it can exceed what an agent
+actually injects under its own cap. Pulse sums those figures across installed
+agents, so the size of the injected context is visible without opening each
+agent. The counter lives in [`src/shared/text-stats.ts`](../src/shared/text-stats.ts).
 
 
 ## Native source details
 
 | Agent | Native source | Imported | Target |
 | --- | --- | --- | --- |
-| **Codex** | `~/.codex/memories/memory_summary.md` | Yes, as one whole note | `reference`; tagged **In new session** because Codex recalls it into a later chat |
+| **Codex** | `~/.codex/memories/memory_summary.md` | Yes, as one whole note | `profile`; tagged **In new session** because Codex recalls it into a later chat |
 | **Codex** | `~/.codex/memories/MEMORY.md` | Yes, as one whole note | `task_rollout`; not split by task group, thread, or heading |
 | **Codex** | `~/.codex/memories/raw_memories.md` | Yes, as one whole note | `task_rollout`; not split by `## Thread` |
 | **Codex** | `Reusable knowledge` sections | No separate record | Stays inside the file that contains it |
